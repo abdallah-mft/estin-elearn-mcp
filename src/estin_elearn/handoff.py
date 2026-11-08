@@ -1,11 +1,14 @@
-"""Windows URI-scheme handoff from the default browser to the waiting CLI."""
+"""OS URL-scheme handoff from the default browser to the waiting CLI."""
 
 import json
 import os
 import secrets
+import shutil
 import socket
+import subprocess
 import sys
 import webbrowser
+from pathlib import Path
 from urllib.parse import urlencode
 
 from .client import BASE, HOME, ElearnError, _post, decode_handoff, save_token
@@ -35,8 +38,56 @@ def register_windows_handler() -> None:
         winreg.SetValueEx(handler, "", 0, winreg.REG_SZ, command)
 
 
+def linux_desktop_entry(executable: str) -> str:
+    """Desktop Entry Exec uses field codes, not shell quoting."""
+    escaped = executable.replace("\\", "\\\\\\\\")
+    for character in ('"', '`'):
+        escaped = escaped.replace(character, "\\" + character)
+    escaped = escaped.replace("$", "\\\\$")
+    escaped = escaped.replace("%", "%%")
+    return ("[Desktop Entry]\nType=Application\nName=ESTIN Elearn Auth\n"
+            f'Exec="{escaped}" -m estin_elearn.handoff %u\n'
+            "Terminal=false\nNoDisplay=true\nMimeType=x-scheme-handler/estinelearn;\n")
+
+
+def register_linux_handler() -> None:
+    """Register a per-user URL handler via XDG, without changing the HTTP browser."""
+    if not shutil.which("xdg-mime"):
+        raise ElearnError("Linux desktop login requires xdg-mime (xdg-utils).")
+    mime = f"x-scheme-handler/{SCHEME}"
+    name = "estin-elearn-auth.desktop"
+    try:
+        current = subprocess.run(["xdg-mime", "query", "default", mime],
+                                 capture_output=True, text=True, timeout=10)
+        if current.returncode == 0 and current.stdout.strip() not in ("", name):
+            raise ElearnError("The local sign-in scheme is already owned by another application.")
+        applications = Path(os.environ.get("XDG_DATA_HOME", os.path.expanduser("~/.local/share"))) / "applications"
+        applications.mkdir(parents=True, exist_ok=True)
+        desktop = applications / name
+        entry = linux_desktop_entry(sys.executable)
+        if desktop.exists() and desktop.read_text(encoding="utf-8") != entry:
+            raise ElearnError("An existing ESTIN Elearn desktop handler differs from this installation; cannot replace it.")
+        desktop.write_text(entry, encoding="utf-8")
+        subprocess.run(["xdg-mime", "default", name, mime], capture_output=True, check=True, timeout=10)
+        check = subprocess.run(["xdg-mime", "query", "default", mime],
+                               capture_output=True, text=True, timeout=10)
+        if check.returncode != 0 or check.stdout.strip() != name:
+            raise ElearnError("Linux desktop did not activate the ESTIN Elearn URL handler.")
+    except (OSError, subprocess.CalledProcessError, subprocess.TimeoutExpired) as exc:
+        raise ElearnError("Could not register the Linux desktop URL handler. Check xdg-utils and your desktop session.") from exc
+
+
+def register_default_handler() -> None:
+    if sys.platform == "win32":
+        register_windows_handler()
+    elif sys.platform.startswith("linux"):
+        register_linux_handler()
+    else:
+        raise ElearnError("Default-browser login is currently supported on Windows and Linux desktops.")
+
+
 def login_default_browser() -> None:
-    register_windows_handler()
+    register_default_handler()
     HOME.mkdir(mode=0o700, parents=True, exist_ok=True)
     passport = secrets.token_urlsafe(32)
     nonce = secrets.token_urlsafe(32)
@@ -80,7 +131,7 @@ def login_default_browser() -> None:
 
 
 def receive_callback(url: str) -> None:
-    """Called by Windows URI registration, in a separate short-lived process."""
+    """Called by the OS URI registration, in a separate short-lived process."""
     if not url.startswith(SCHEME + "://token="):
         return
     try:

@@ -10,7 +10,7 @@ from .client import ElearnClient, ElearnError
 def main() -> None:
     parser = argparse.ArgumentParser(prog="estin-elearn")
     commands = parser.add_subparsers(dest="command", required=True)
-    commands.add_parser("login", help="Sign in via your OS default browser (Windows)")
+    commands.add_parser("login", help="Sign in via your OS default browser (Windows/Linux)")
     commands.add_parser("courses", help="List your enrolled courses")
     resources = commands.add_parser("resources", help="List resources in a course")
     resources.add_argument("course_id", type=int)

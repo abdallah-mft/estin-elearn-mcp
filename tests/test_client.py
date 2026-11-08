@@ -1,7 +1,7 @@
 import base64
 import hashlib
 import json
-import socket
+import subprocess
 import threading
 import unittest
 from pathlib import Path
@@ -51,6 +51,34 @@ def moodle(function, params=None):
 
 
 class ClientTests(unittest.TestCase):
+    def test_linux_default_browser_handler(self):
+        with TemporaryDirectory() as root:
+            def xdg(args, **kwargs):
+                if args[1:3] == ["query", "default"]:
+                    return subprocess.CompletedProcess(args, 0, "" if xdg.calls == 0 else "estin-elearn-auth.desktop\n")
+                return subprocess.CompletedProcess(args, 0, "")
+
+            xdg.calls = 0
+
+            def run(args, **kwargs):
+                result = xdg(args, **kwargs)
+                xdg.calls += 1
+                return result
+
+            with patch.dict("os.environ", {"XDG_DATA_HOME": root}), patch(
+                    "estin_elearn.handoff.shutil.which", return_value="/usr/bin/xdg-mime"), patch(
+                    "estin_elearn.handoff.subprocess.run", side_effect=run):
+                handoff.register_linux_handler()
+                entry = (Path(root) / "applications" / "estin-elearn-auth.desktop").read_text()
+                self.assertIn("MimeType=x-scheme-handler/estinelearn;", entry)
+                self.assertIn(" -m estin_elearn.handoff %u", entry)
+
+    def test_linux_refuses_existing_handler(self):
+        other = subprocess.CompletedProcess(["xdg-mime"], 0, "another.desktop\n")
+        with patch("estin_elearn.handoff.shutil.which", return_value="/usr/bin/xdg-mime"), patch(
+                "estin_elearn.handoff.subprocess.run", return_value=other), self.assertRaises(ElearnError):
+            handoff.register_linux_handler()
+
     def test_local_default_browser_handoff(self):
         with TemporaryDirectory() as root:
             home = Path(root)

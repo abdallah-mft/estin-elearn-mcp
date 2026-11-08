@@ -2,11 +2,11 @@
 
 A local CLI and MCP server for reading courses and downloading PDFs from your own ESTIN Moodle account. **The default-browser login and real account downloads still need live validation with a student.** No passwords or Google cookies are collected.
 
-## Windows setup and first test
+## Setup and first test (Windows or Linux desktop)
 
-From this repository in PowerShell (Python 3.10+ required):
+From this repository (Python 3.10+ required):
 
-```powershell
+```sh
 python -m pip install -e .
 estin-elearn login
 estin-elearn courses
@@ -14,7 +14,9 @@ estin-elearn resources 480
 estin-elearn download RESOURCE_ID
 ```
 
-`login` opens your **OS default browser** (e.g., your usual Firefox). Click Google sign-in if necessary. At the end Windows may ask permission to open **ESTIN Elearn**; allow it so the token reaches the waiting CLI. Leave the CLI running during sign-in (five-minute limit). Do not paste the redirect URL or any token into a chat. Login registers the `estinelearn://` protocol handler in your **current user's Windows registry**; it does not modify the system-wide handler. No Chrome or Playwright installation is needed.
+`login` opens your **OS default browser** (e.g., your usual Firefox). Click Google sign-in if necessary. At the end your browser or OS may ask permission to open **ESTIN Elearn**; allow it so the token reaches the waiting CLI. Leave the CLI running during sign-in (five-minute limit). Do not paste the redirect URL or any token into a chat. No Chrome or Playwright installation is needed.
+
+On **Windows**, login registers the `estinelearn://` URL handler in the current user's registry, without changing your default browser. On **Linux desktops**, install `xdg-utils` if it is missing (`xdg-mime` must be on PATH). Login registers a per-user handler in `$XDG_DATA_HOME/applications/estin-elearn-auth.desktop` (normally `~/.local/share/applications/`) and sets it as the default handler for `x-scheme-handler/estinelearn`; it does not change your default HTTP browser. The handler's `Exec` points to your current Python interpreter, so reinstalling with another interpreter may require updating that desktop entry. Linux support is implemented and unit-tested, but has **not yet been tested on a live Linux desktop**. Headless systems and WSL without a configured graphical desktop are not supported by this login method.
 
 `resources` shows Moodle file-resource activity IDs and filenames; `RESOURCE_ID` for download comes from its output, **not** from the course ID. Downloads go to `downloads/` by default (or `--directory PATH`) and do not overwrite files. Only PDF files are accepted. A resource with multiple PDFs is refused for now. If Moodle expires the token, run `login` again.
 
@@ -35,6 +37,6 @@ Use the full executable path if `estin-elearn-mcp` is not on your agent's PATH. 
 - Tokens are stored only in `~/.estin-elearn/auth.json`; this file grants access to your account. Keep it private, and delete it to revoke this tool's local access. Moodle may continue honoring the issued token until revoked server-side.
 - Never share passwords, verification codes, tokens, browser redirects, or this auth file. Do not commit downloaded materials. If an AI agent reads course content, its model provider may receive that content.
 - Downloads are limited to 30 MB and the ESTIN origin, checked for a PDF signature. Course discovery uses the signed-in account, not guessed course IDs. Be considerate of site rate limits and school policies.
-- Only Windows default-browser login is implemented. Other OSes need a local URL-handler implementation. Courses and downloads require a successful live account test before broad use.
+- Login supports Windows and Linux desktops; macOS and headless systems need a local URL-handler implementation. Courses and downloads require a successful live account test before broad use.
 
 Run unit tests with `python -m unittest discover -s tests -v`.
