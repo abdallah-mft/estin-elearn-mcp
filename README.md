@@ -2,7 +2,32 @@
 
 An exploratory project for a local command-line tool and MCP server that help ESTIN students access the Moodle courses and resources available to their own accounts.
 
-**Status: investigation only. There is no working client or MCP server yet.**
+**Status: experimental.** Browser sign-in, course listing, resource listing, and PDF download are implemented but still require a live test with a student account. The Moodle mobile API is **not** used in this version.
+
+## Install and try locally
+
+Requires Python 3.10+ and a desktop environment (the first implementation launches a separate Playwright Chromium window). From the repository root:
+
+```powershell
+python -m pip install -e .
+python -m playwright install chromium
+estin-elearn login
+estin-elearn courses
+estin-elearn resources 480
+estin-elearn download RESOURCE_ID
+```
+
+On macOS/Linux, the same commands apply when `python` points to Python 3.10+; use a virtual environment if desired. `RESOURCE_ID` is the numeric **resource activity** ID returned by `resources`, not the course ID. Files go to `downloads/` by default; use `--directory PATH` to change it. The tool will not overwrite an existing file.
+
+`login` opens **a new, isolated browser profile**, not your existing Firefox or Moodle app session. Click the school's Google button in that window and finish sign-in yourself; you may need to sign in once more there. The profile persists at `~/.estin-elearn/browser-profile` (or inside `ESTIN_ELEARN_HOME` if set) and contains sensitive session data. Close the window before using other commands. If Google declines automated browsers, report the error without sending any secrets; we will investigate another supported sign-in method.
+
+The initial MCP server is a local stdio process. First run `estin-elearn login` in your terminal, then add this server to a client's MCP configuration (replace the executable with its full path if necessary):
+
+```json
+{"mcpServers":{"estin-elearn":{"command":"estin-elearn-mcp"}}}
+```
+
+Clients use different configuration formats; the above is an example for clients accepting `mcpServers`. The tools are `list_courses`, `list_resources(course_id)`, and `download_pdf(resource_id)`. They open a visible browser window, so a graphical desktop is required. Only one process can use a profile at a time; close other CLI/MCP instances before starting one. The server does not provide an interactive login tool, to avoid giving an agent control over your Google login.
 
 ## What we know
 
@@ -18,7 +43,7 @@ An exploratory project for a local command-line tool and MCP server that help ES
 3. Download selected PDFs using the student's own permissions.
 4. Provide both a terminal interface and a local MCP server backed by the same functionality.
 
-Investigate the official Moodle mobile service first if available; otherwise investigate a user-driven browser session. The implementation depends on what the school server supports. Access should respect school policies and course permissions.
+The official Moodle app works for the user, but reproducing its authentication flow for a third-party desktop app is not yet verified. This prototype instead uses a user-driven browser session; compatibility with the school's actual course HTML and redirect rules needs testing. Access should respect school policies and course permissions.
 
 ## Privacy and safety
 
