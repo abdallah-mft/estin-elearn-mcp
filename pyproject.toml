@@ -7,7 +7,7 @@ name = "estin-elearn"
 version = "0.1.0"
 description = "Local read-only Moodle CLI and MCP server for ESTIN students"
 requires-python = ">=3.10"
-dependencies = ["playwright>=1.50,<2", "mcp>=2,<3"]
+dependencies = ["mcp>=2,<3"]
 
 [project.scripts]
 estin-elearn = "estin_elearn.cli:main"

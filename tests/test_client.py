@@ -1,74 +1,116 @@
+import base64
+import hashlib
+import json
+import socket
+import threading
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
-from estin_elearn.client import ElearnClient, ElearnError, course_id, is_login_page, safe_filename, site_url
+from urllib.parse import parse_qs, urlparse
+
+from estin_elearn.client import BASE, ElearnClient, ElearnError, decode_handoff, safe_filename, site_url
+from estin_elearn import handoff
 
 
 class FakeResponse:
-    ok = True
-    status = 200
-    url = "https://elearn.estin.dz/pluginfile.php/14907/mod_resource/content/5/Chapter%201.pdf"
+    url = BASE + "/webservice/pluginfile.php/99/mod_resource/content/0/test.pdf"
 
-    def __init__(self, data):
-        self.data = data
+    def __init__(self, contents):
+        self.contents = contents
 
-    def body(self):
-        return self.data
+    def read(self, maximum):
+        return self.contents[:maximum]
 
+    def __enter__(self):
+        return self
 
-class FakeRequest:
-    def __init__(self, response):
-        self.response = response
-
-    def get(self, url, timeout):
-        return self.response
+    def __exit__(self, *_):
+        pass
 
 
-class FakeContext:
-    def __init__(self, response):
-        self.request = FakeRequest(response)
+class FakeOpener:
+    def __init__(self, contents):
+        self.contents = contents
+
+    def open(self, request, timeout):
+        return FakeResponse(self.contents)
 
 
-class ClientValidationTests(unittest.TestCase):
-    def test_ids(self):
-        self.assertEqual(course_id("480"), 480)
-        for bad in ("x", 0, -1, None):
-            with self.subTest(bad=bad), self.assertRaises(ElearnError):
-                course_id(bad)
+def moodle(function, params=None):
+    if function == "core_webservice_get_site_info":
+        return {"userid": 12}
+    if function == "core_enrol_get_users_courses":
+        return [{"id": 480, "fullname": "Cloud Computing"}]
+    if function == "core_course_get_contents":
+        return [{"name": "Lecture", "modules": [{"id": 23, "name": "Chapter 1", "modname": "resource",
+                 "contents": [{"type": "file", "filename": "Chapter 1.pdf",
+                               "fileurl": BASE + "/pluginfile.php/99/mod_resource/content/0/test.pdf"}]}]}]
+    raise AssertionError(function)
 
-    def test_origin_is_pinned(self):
-        self.assertEqual(site_url("/course/view.php?id=480"), "https://elearn.estin.dz/course/view.php?id=480")
-        for bad in ("http://elearn.estin.dz/", "https://evil.test/", "//evil.test/"):
+
+class ClientTests(unittest.TestCase):
+    def test_local_default_browser_handoff(self):
+        with TemporaryDirectory() as root:
+            home = Path(root)
+            pending = home / "handoff.json"
+
+            def open_browser(url):
+                passport = parse_qs(urlparse(url).query)["passport"][0]
+                raw = hashlib.md5((BASE + passport).encode()).hexdigest() + ":::abc123"
+                callback_url = "estinelearn://token=" + base64.b64encode(raw.encode()).decode()
+                thread = threading.Thread(target=handoff.receive_callback, args=(callback_url,))
+                thread.start()
+                return True
+
+            with patch.object(handoff, "HOME", home), patch.object(handoff, "PENDING", pending), patch(
+                    "estin_elearn.client.HOME", home), patch("estin_elearn.client.TOKEN_FILE", home / "auth.json"), patch(
+                    "estin_elearn.handoff.register_windows_handler"), patch("estin_elearn.handoff._post", return_value={"userid": 12}), patch(
+                    "estin_elearn.handoff.webbrowser.open", side_effect=open_browser):
+                handoff.login_default_browser()
+                self.assertEqual(json.loads((home / "auth.json").read_text())["token"], "abc123")
+                self.assertFalse(pending.exists())
+
+    def test_handoff_passport(self):
+        passport = "random-value"
+        raw = hashlib.md5((BASE + passport).encode()).hexdigest() + ":::abc123"
+        url = "estinelearn://token=" + base64.b64encode(raw.encode()).decode()
+        self.assertEqual(decode_handoff(url, passport), "abc123")
+        with self.assertRaises(ElearnError):
+            decode_handoff(url, "another-passport")
+
+    def test_file_origin_and_path(self):
+        self.assertEqual(site_url(BASE + "/pluginfile.php/12/file.pdf?forcedownload=1"),
+                         BASE + "/pluginfile.php/12/file.pdf?forcedownload=1")
+        for bad in ("https://other.test/pluginfile.php/1", "http://elearn.estin.dz/pluginfile.php/1",
+                    BASE + "/pluginfile.php/1?token=secret"):
             with self.subTest(bad=bad), self.assertRaises(ElearnError):
                 site_url(bad)
 
-    def test_login_detection(self):
-        self.assertTrue(is_login_page("https://elearn.estin.dz/login/index.php"))
-        self.assertFalse(is_login_page("https://elearn.estin.dz/my/courses.php"))
+    def test_list_and_download(self):
+        with patch("estin_elearn.client._post", side_effect=moodle):
+            client = ElearnClient()
+            self.assertEqual(client.courses(), [{"id": 480, "name": "Cloud Computing"}])
+            self.assertEqual(client.resources(480)[0]["files"], [{"name": "Chapter 1.pdf", "is_pdf": True}])
+            with patch("estin_elearn.client._token", return_value="abc123"), patch(
+                    "estin_elearn.client.build_opener", return_value=FakeOpener(b"%PDF-1.7\nexample")):
+                with TemporaryDirectory() as root:
+                    destination = client.download_pdf(23, Path(root))
+                    self.assertEqual(destination.name, "Chapter 1.pdf")
+                    self.assertTrue(destination.read_bytes().startswith(b"%PDF-"))
+                    with self.assertRaises(ElearnError):
+                        client.download_pdf(23, Path(root))
 
-    def test_sanitize_filename(self):
-        self.assertEqual(safe_filename('../a:chapter?.pdf'), "_a_chapter_.pdf")
-        self.assertNotIn("/", safe_filename(Path("x.pdf").name))
+    def test_non_pdf_rejected(self):
+        with patch("estin_elearn.client._post", side_effect=moodle), patch(
+                "estin_elearn.client._token", return_value="abc123"), patch(
+                "estin_elearn.client.build_opener", return_value=FakeOpener(b"<html>login</html>")):
+            with TemporaryDirectory() as root, self.assertRaises(ElearnError):
+                ElearnClient().download_pdf(23, Path(root))
 
-    def test_download_pdf_and_no_overwrite(self):
-        client = ElearnClient(FakeContext(FakeResponse(b"%PDF-1.7\nexample")))
-        with TemporaryDirectory() as root:
-            path = client.download_pdf(15, Path(root))
-            self.assertEqual(path.name, "Chapter 1.pdf")
-            self.assertEqual(path.read_bytes(), b"%PDF-1.7\nexample")
-            with self.assertRaises(ElearnError):
-                client.download_pdf(15, Path(root))
-
-    def test_reject_non_pdf_and_external_redirect(self):
-        with TemporaryDirectory() as root:
-            client = ElearnClient(FakeContext(FakeResponse(b"<html>login</html>")))
-            with self.assertRaises(ElearnError):
-                client.download_pdf(15, Path(root))
-            response = FakeResponse(b"%PDF-1.7\nexample")
-            response.url = "https://evil.test/file.pdf"
-            with self.assertRaises(ElearnError):
-                ElearnClient(FakeContext(response)).download_pdf(15, Path(root))
+    def test_safe_filename(self):
+        self.assertEqual(safe_filename("../chapter?.pdf"), "_chapter_.pdf")
 
 
 if __name__ == "__main__":

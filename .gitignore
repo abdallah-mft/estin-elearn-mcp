@@ -8,6 +8,9 @@ cookies.json
 storage-state.json
 browser-profile/
 .auth/
+auth.json
+auth.json.tmp
+handoff.json
 
 # Downloaded course materials and local build artifacts.
 downloads/

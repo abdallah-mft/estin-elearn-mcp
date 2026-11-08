@@ -1,173 +1,180 @@
-"""Read-only browser-backed Moodle client; no Google credentials or tokens are extracted."""
+"""Moodle mobile web-service client. Tokens are never returned by public methods."""
 
 from __future__ import annotations
 
+import base64
+import hashlib
+import json
 import os
 import re
-import threading
-from contextlib import contextmanager
 from pathlib import Path
-from urllib.parse import parse_qs, unquote, urljoin, urlparse
-
-from playwright.sync_api import Error as PlaywrightError
-from playwright.sync_api import sync_playwright
+from urllib.error import HTTPError, URLError
+from urllib.parse import parse_qs, urlencode, urlparse
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 BASE = "https://elearn.estin.dz"
-PROFILE = Path(os.environ.get("ESTIN_ELEARN_HOME", Path.home() / ".estin-elearn")) / "browser-profile"
+HOME = Path.home() / ".estin-elearn"
+TOKEN_FILE = HOME / "auth.json"
 MAX_PDF_BYTES = 30 * 1024 * 1024
-_browser_lock = threading.Lock()
 
 
 class ElearnError(Exception):
-    """A safe, user-facing error (never includes credentials or response bodies)."""
+    """A user-facing exception that does not expose URLs with tokens or response data."""
 
 
 def course_id(value: int | str) -> int:
     try:
         number = int(value)
     except (ValueError, TypeError) as exc:
-        raise ElearnError("Course ID must be a positive number.") from exc
+        raise ElearnError("ID must be a positive number.") from exc
     if number <= 0:
-        raise ElearnError("Course ID must be a positive number.")
+        raise ElearnError("ID must be a positive number.")
     return number
 
 
-def resource_id(value: int | str) -> int:
-    return course_id(value)
+resource_id = course_id
 
 
 def site_url(url: str) -> str:
-    """Never send browser cookies to links on other sites or arbitrary Moodle URLs."""
-    absolute = urljoin(BASE + "/", url)
-    parsed = urlparse(absolute)
+    parsed = urlparse(url)
     if parsed.scheme != "https" or parsed.netloc != "elearn.estin.dz" or parsed.username or parsed.password:
-        raise ElearnError("External resource URLs are not supported.")
-    return absolute
+        raise ElearnError("Unexpected external file URL; download cancelled.")
+    query = parse_qs(parsed.query)
+    if parsed.fragment or any(key != "forcedownload" for key in query):
+        # Moodle file paths may carry forcedownload=1, but never accept a token from the server.
+        raise ElearnError("Unexpected file URL parameters; download cancelled.")
+    if not parsed.path.startswith(("/webservice/pluginfile.php/", "/pluginfile.php/")):
+        raise ElearnError("Unexpected Moodle file endpoint; download cancelled.")
+    return url
+
+
+class SameSiteRedirects(HTTPRedirectHandler):
+    def redirect_request(self, request, fp, code, msg, headers, newurl):
+        if urlparse(newurl).scheme != "https" or urlparse(newurl).netloc != "elearn.estin.dz":
+            raise ElearnError("File redirected outside ESTIN; download cancelled.")
+        return super().redirect_request(request, fp, code, msg, headers, newurl)
 
 
 def safe_filename(name: str) -> str:
-    name = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", name).strip(" .")
-    return name[:180] or "document.pdf"
+    return (re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", name).strip(" .")[:180] or "document.pdf")
 
 
-def is_login_page(url: str) -> bool:
-    return urlparse(url).path.startswith("/login/")
+def decode_handoff(url: str, passport: str) -> str:
+    """Verify Moodle's passport binding before accepting the returned mobile token."""
+    prefix = "estinelearn://token="
+    if not url.startswith(prefix):
+        raise ElearnError("Unexpected sign-in redirect; no token was saved.")
+    try:
+        raw = base64.b64decode(url[len(prefix):], validate=True).decode("utf-8")
+        site_hash, token, *_ = raw.split(":::")
+    except (ValueError, UnicodeError) as exc:
+        raise ElearnError("Invalid sign-in redirect; no token was saved.") from exc
+    expected = hashlib.md5((BASE + passport).encode()).hexdigest()
+    if site_hash != expected or not re.fullmatch(r"[A-Za-z0-9]+", token):
+        raise ElearnError("Sign-in redirect did not match this request.")
+    return token
+
+
+def save_token(token: str) -> None:
+    HOME.mkdir(mode=0o700, parents=True, exist_ok=True)
+    temp = HOME / "auth.json.tmp"
+    try:
+        with open(temp, "w", encoding="utf-8", opener=lambda path, flags: os.open(path, flags, 0o600)) as handle:
+            json.dump({"token": token}, handle)
+        temp.replace(TOKEN_FILE)
+    finally:
+        temp.unlink(missing_ok=True)
+
+
+def _token() -> str:
+    try:
+        data = json.loads(TOKEN_FILE.read_text(encoding="utf-8"))
+        token = data["token"]
+        if not isinstance(token, str) or not re.fullmatch(r"[A-Za-z0-9]+", token):
+            raise ValueError()
+        return token
+    except (OSError, ValueError, KeyError) as exc:
+        raise ElearnError("Not signed in. Run 'estin-elearn login' in your terminal.") from exc
+
+
+def _post(function: str, params: dict | None = None) -> dict | list:
+    payload = {"wstoken": _token(), "wsfunction": function, "moodlewsrestformat": "json", **(params or {})}
+    request = Request(BASE + "/webservice/rest/server.php", data=urlencode(payload).encode(), method="POST")
+    try:
+        with build_opener(SameSiteRedirects).open(request, timeout=30) as response:
+            data = json.load(response)
+    except (HTTPError, URLError, TimeoutError, ValueError) as exc:
+        raise ElearnError("Moodle web service is unavailable or returned an invalid response.") from exc
+    if not isinstance(data, (dict, list)):
+        raise ElearnError("Moodle returned an unexpected response.")
+    if isinstance(data, dict) and "exception" in data:
+        raise ElearnError("Moodle rejected the request. Your session may have expired or this service may be unavailable.")
+    return data
 
 
 class ElearnClient:
-    def __init__(self, context):
-        self.context = context
-
-    def _page(self, url: str):
-        page = self.context.new_page()
-        try:
-            page.goto(site_url(url), wait_until="domcontentloaded", timeout=30000)
-            if is_login_page(page.url):
-                raise ElearnError("Session expired. Run 'estin-elearn login' in a terminal.")
-            return page
-        except Exception:
-            page.close()
-            raise
-
-    def login(self) -> None:
-        page = self.context.new_page()
-        try:
-            page.goto(BASE + "/my/courses.php", wait_until="domcontentloaded")
-            if not is_login_page(page.url):
-                return
-            # The user clicks Moodle's Google button; we never intercept credentials.
-            page.wait_for_url(lambda url: urlparse(str(url)).hostname == "elearn.estin.dz"
-                              and not is_login_page(str(url))
-                              and urlparse(str(url)).path not in ("/auth/oauth2/login.php", "/auth/oauth2/callback.php"),
-                              timeout=300000)
-            page.goto(BASE + "/my/courses.php", wait_until="domcontentloaded")
-            if is_login_page(page.url):
-                raise ElearnError("Sign-in did not complete. Try again from the terminal.")
-        finally:
-            page.close()
-
     def courses(self) -> list[dict]:
-        page = self._page(BASE + "/my/courses.php")
-        try:
-            # Course overview cards load asynchronously. Do not silently return an empty list.
-            page.locator('a[href*="/course/view.php?id="]').first.wait_for(timeout=20000)
-            links = page.locator('a[href*="/course/view.php?id="]').evaluate_all(
-                """elements => elements.map(a => ({name: (a.innerText || a.getAttribute('title') || '').trim(), url: a.href}))"""
-            )
-            result = {}
-            for link in links:
-                url = site_url(link["url"])
-                identifier = parse_qs(urlparse(url).query).get("id", [""])[0]
-                if identifier.isdigit() and link["name"]:
-                    result[int(identifier)] = {"id": int(identifier), "name": link["name"]}
-            if not result:
-                raise ElearnError("No enrolled courses found in Moodle course overview.")
-            return list(result.values())
-        finally:
-            page.close()
+        info = _post("core_webservice_get_site_info")
+        if not isinstance(info, dict) or not isinstance(info.get("userid"), int):
+            raise ElearnError("Moodle did not return your account ID.")
+        data = _post("core_enrol_get_users_courses", {"userid": info["userid"]})
+        if not isinstance(data, list):
+            raise ElearnError("Moodle did not return a course list.")
+        return [{"id": c["id"], "name": c["fullname"]} for c in data if isinstance(c, dict) and "id" in c and "fullname" in c]
 
     def resources(self, identifier: int) -> list[dict]:
-        page = self._page(f"/course/view.php?id={course_id(identifier)}")
-        try:
-            links = page.locator('a[href*="/mod/resource/view.php?id="]').evaluate_all(
-                """elements => elements.map(a => {
-                    const section = a.closest('.course-section, li.section, section.section');
-                    const heading = section && section.querySelector('.sectionname, .section-title, h3, h4');
-                    return {name: (a.innerText || a.getAttribute('title') || '').trim(),
-                            url: a.href, section: heading ? heading.innerText.trim() : ''};
-                })"""
-            )
-            result = {}
-            for link in links:
-                url = site_url(link["url"])
-                identifier = parse_qs(urlparse(url).query).get("id", [""])[0]
-                if identifier.isdigit() and link["name"]:
-                    result[int(identifier)] = {"id": int(identifier), "name": link["name"], "section": link["section"]}
-            return list(result.values())
-        finally:
-            page.close()
+        sections = _post("core_course_get_contents", {"courseid": course_id(identifier)})
+        if not isinstance(sections, list):
+            raise ElearnError("Moodle did not return course contents.")
+        result = []
+        for section in sections:
+            for module in section.get("modules", []):
+                if module.get("modname") != "resource" or not module.get("uservisible", True):
+                    continue
+                files = [f for f in module.get("contents", []) if f.get("type") == "file"]
+                result.append({"id": module["id"], "name": module["name"], "section": section.get("name", ""),
+                               "files": [{"name": f["filename"], "is_pdf": f["filename"].lower().endswith(".pdf")}
+                                         for f in files]})
+        return result
 
     def download_pdf(self, identifier: int, directory: Path) -> Path:
         identifier = resource_id(identifier)
-        # A resource activity might be a Word document or a link: validate the bytes.
-        url = f"{BASE}/mod/resource/view.php?id={identifier}&redirect=1"
-        response = self.context.request.get(url, timeout=30000)
-        if not response.ok:
-            raise ElearnError(f"Resource request failed (HTTP {response.status}).")
-        site_url(response.url)
-        if is_login_page(response.url):
-            raise ElearnError("Session expired. Run 'estin-elearn login' in a terminal.")
-        content = response.body()
-        if not content.startswith(b"%PDF-"):
-            raise ElearnError("This resource did not return a PDF. Check the ID and your access in Moodle.")
-        if len(content) > MAX_PDF_BYTES:
-            raise ElearnError("PDF exceeds the 30 MB per-file limit.")
-        # Filename supplied by Moodle is untrusted. Prefer the path of the final file URL.
-        filename = unquote(Path(urlparse(response.url).path).name)
-        filename = safe_filename(filename) if filename.lower().endswith(".pdf") else f"resource-{identifier}.pdf"
+        # Enumerate only the student's enrolled courses; do not guess other course IDs.
+        matching = []
+        for course in self.courses():
+            sections = _post("core_course_get_contents", {"courseid": course["id"]})
+            for section in sections:
+                for module in section.get("modules", []):
+                    if module.get("id") == identifier and module.get("modname") == "resource" and module.get("uservisible", True):
+                        matching += [f for f in module.get("contents", [])
+                                     if f.get("type") == "file" and f.get("filename", "").lower().endswith(".pdf")]
+        if len(matching) != 1:
+            raise ElearnError("Expected exactly one PDF in this resource. Check its ID and files with 'resources'.")
+        file = matching[0]
+        original = site_url(file["fileurl"])
+        parsed = urlparse(original)
+        path = parsed.path.replace("/pluginfile.php/", "/webservice/pluginfile.php/", 1)
+        url = BASE + path + "?" + urlencode({"token": _token(), **{k: v[0] for k, v in parse_qs(parsed.query).items()}})
+        filename = safe_filename(file["filename"])
         directory = directory.expanduser().resolve()
-        directory.mkdir(parents=True, exist_ok=True)
         destination = directory / filename
         if destination.exists():
-            raise ElearnError(f"File already exists: {destination}. Move or rename it before retrying.")
-        destination.write_bytes(content)
-        return destination
-
-
-@contextmanager
-def open_client():
-    """A persistent *isolated* browser profile; one active process may use it at a time."""
-    with _browser_lock:
-        PROFILE.mkdir(parents=True, exist_ok=True)
+            raise ElearnError(f"File already exists: {destination}. Move it before retrying.")
+        # Refuse cross-host redirects so the Moodle token never reaches a third party.
         try:
-            with sync_playwright() as playwright:
-                context = playwright.chromium.launch_persistent_context(
-                    str(PROFILE), headless=False, accept_downloads=True
-                )
-                try:
-                    yield ElearnClient(context)
-                finally:
-                    context.close()
-        except PlaywrightError as exc:
-            # Playwright errors can include URLs, redirects, or cookies; don't display them.
-            raise ElearnError("Browser failed to start or the site timed out. Install the Playwright Chromium browser and close other tool windows using this profile.") from exc
+            with build_opener(SameSiteRedirects).open(Request(url, method="GET"), timeout=60) as response:
+                if urlparse(response.url).scheme != "https" or urlparse(response.url).netloc != "elearn.estin.dz":
+                    raise ElearnError("File redirected outside ESTIN; download cancelled.")
+                content = response.read(MAX_PDF_BYTES + 1)
+        except (HTTPError, URLError, TimeoutError) as exc:
+            raise ElearnError("PDF download failed. Check the resource and your login.") from exc
+        if len(content) > MAX_PDF_BYTES or not content.startswith(b"%PDF-"):
+            raise ElearnError("Resource is not a PDF or exceeds the 30 MB limit.")
+        directory.mkdir(parents=True, exist_ok=True)
+        # Exclusive create: never overwrite a file, even when two processes race.
+        try:
+            with destination.open("xb") as output:
+                output.write(content)
+        except FileExistsError as exc:
+            raise ElearnError("File already exists; download cancelled.") from exc
+        return destination
