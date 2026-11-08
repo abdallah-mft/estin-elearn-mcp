@@ -1,0 +1,18 @@
+# Local credentials and browser profiles must never be committed.
+.env
+.env.*
+!.env.example
+*.har
+*.cookies
+cookies.json
+storage-state.json
+browser-profile/
+.auth/
+
+# Downloaded course materials and local build artifacts.
+downloads/
+*.pdf
+__pycache__/
+.venv/
+node_modules/
+.DS_Store
