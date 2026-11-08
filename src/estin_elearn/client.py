@@ -64,15 +64,20 @@ def decode_handoff(url: str, passport: str) -> str:
     prefix = "estinelearn://token="
     if not url.startswith(prefix):
         raise ElearnError("Unexpected sign-in redirect; no token was saved.")
-    try:
-        raw = base64.b64decode(url[len(prefix):], validate=True).decode("utf-8")
-        site_hash, token, *_ = raw.split(":::")
-    except (ValueError, UnicodeError) as exc:
-        raise ElearnError("Invalid sign-in redirect; no token was saved.") from exc
     expected = hashlib.md5((BASE + passport).encode()).hexdigest()
-    if site_hash != expected or not re.fullmatch(r"[A-Za-z0-9]+", token):
-        raise ElearnError("Sign-in redirect did not match this request.")
-    return token
+    payload = url[len(prefix):]
+    # Windows may append a slash when activating a custom URL without a path.
+    # Try the original first because '/' can also be part of base64.
+    candidates = [payload, payload[:-1]] if payload.endswith("/") else [payload]
+    for candidate in candidates:
+        try:
+            raw = base64.b64decode(candidate, validate=True).decode("utf-8")
+            site_hash, token, *_ = raw.split(":::")
+        except (ValueError, UnicodeError):
+            continue
+        if site_hash == expected and re.fullmatch(r"[A-Za-z0-9]+", token):
+            return token
+    raise ElearnError("Invalid sign-in redirect or it did not match this request; no token was saved.")
 
 
 def save_token(token: str) -> None:

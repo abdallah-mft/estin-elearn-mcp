@@ -136,8 +136,11 @@ class ClientTests(unittest.TestCase):
         raw = hashlib.md5((BASE + passport).encode()).hexdigest() + ":::abc123"
         url = "estinelearn://token=" + base64.b64encode(raw.encode()).decode()
         self.assertEqual(decode_handoff(url, passport), "abc123")
+        self.assertEqual(decode_handoff(url + "/", passport), "abc123")
         with self.assertRaises(ElearnError):
             decode_handoff(url, "another-passport")
+        with self.assertRaises(ElearnError):
+            decode_handoff(url + "/", "another-passport")
 
     def test_file_origin_and_path(self):
         self.assertEqual(site_url(BASE + "/pluginfile.php/12/file.pdf?forcedownload=1"),
