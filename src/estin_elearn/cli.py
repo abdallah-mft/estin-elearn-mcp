@@ -36,3 +36,5 @@ def main() -> None:
             print(ElearnClient().download_pdf(args.resource_id, args.directory))
     except ElearnError as exc:
         parser.exit(1, f"Error: {exc}\n")
+    except KeyboardInterrupt:
+        parser.exit(130, "Cancelled.\n")

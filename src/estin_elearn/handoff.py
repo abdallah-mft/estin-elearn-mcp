@@ -3,10 +3,12 @@
 import json
 import os
 import secrets
+import select
 import shutil
 import socket
 import subprocess
 import sys
+import time
 import webbrowser
 from pathlib import Path
 from urllib.parse import urlencode
@@ -94,7 +96,6 @@ def login_default_browser() -> None:
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as listener:
         listener.bind(("127.0.0.1", 0))
         listener.listen(1)
-        listener.settimeout(300)
         state = {"port": listener.getsockname()[1], "nonce": nonce}
         # Data written here cannot itself log in; the callback must also match passport.
         with open(PENDING, "w", encoding="utf-8", opener=lambda path, flags: os.open(path, flags, 0o600)) as handle:
@@ -105,11 +106,15 @@ def login_default_browser() -> None:
         try:
             if not webbrowser.open(url):
                 raise ElearnError("Could not open your default browser.")
-            print("Complete Google sign-in in your default browser. If prompted, allow it to open ESTIN Elearn. Waiting 5 minutes...", file=sys.stderr)
-            try:
-                connection, _ = listener.accept()
-            except socket.timeout as exc:
-                raise ElearnError("Sign-in timed out; no token was saved.") from exc
+            print("Complete sign-in in your default browser. If prompted, allow it to open ESTIN Elearn. Waiting up to 5 minutes (Ctrl+C cancels)...", file=sys.stderr)
+            deadline = time.monotonic() + 300
+            while True:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise ElearnError("Sign-in timed out; no token was saved. Check whether Moodle loaded and your browser offered to open ESTIN Elearn.")
+                if select.select([listener], [], [], min(remaining, 0.25))[0]:
+                    connection, _ = listener.accept()
+                    break
             with connection:
                 connection.settimeout(10)
                 message = connection.recv(8192).decode("utf-8")
@@ -117,15 +122,11 @@ def login_default_browser() -> None:
             if received_nonce != nonce:
                 raise ElearnError("Invalid local sign-in handoff.")
             token = decode_handoff(callback_url, passport)
-            save_token(token)
             # A handoff is only successful if the school's API accepts this token.
-            try:
-                info = _post("core_webservice_get_site_info")
-                if not isinstance(info, dict) or not info.get("userid"):
-                    raise ElearnError("Moodle did not confirm the signed-in account.")
-            except ElearnError:
-                (HOME / "auth.json").unlink(missing_ok=True)
-                raise
+            info = _post("core_webservice_get_site_info", token=token)
+            if not isinstance(info, dict) or not info.get("userid"):
+                raise ElearnError("Moodle did not confirm the signed-in account.")
+            save_token(token)
         finally:
             PENDING.unlink(missing_ok=True)
 

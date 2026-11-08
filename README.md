@@ -22,6 +22,8 @@ On **Windows**, login registers the `estinelearn://` URL handler in the current 
 
 If the Moodle administrator has forced a different mobile app URL scheme, login will time out; report the error, not the redirect URL. The authentication flow uses Moodle's standard `moodle_mobile_app` service and `admin/tool/mobile/launch.php`. The live site accepted an unsigned start URL and redirected to login; successful authenticated handoff and API permissions are **not yet verified**.
 
+If you're already signed in to Moodle in your browser, **do not sign out or click Google again**. Moodle's “already authenticated” confirmation is not the tool's login result; return to the terminal and let the login-start URL complete. If Firefox shows an error, check whether the address begins with `estinelearn://` or `https://` **without sharing the full address**. The first indicates a local protocol-handler problem; the second indicates the Moodle page did not finish loading. Try opening the Moodle login page directly and reloading the launch tab once. Ctrl+C cancels the waiting login command and removes its pending handoff file.
+
 ## MCP clients
 
 Sign in from your terminal first, then configure a local stdio server in your agent. For clients using the `mcpServers` JSON format:

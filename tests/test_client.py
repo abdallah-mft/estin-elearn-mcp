@@ -100,6 +100,37 @@ class ClientTests(unittest.TestCase):
                 self.assertEqual(json.loads((home / "auth.json").read_text())["token"], "abc123")
                 self.assertFalse(pending.exists())
 
+    def test_rejected_login_preserves_existing_token(self):
+        with TemporaryDirectory() as root:
+            home = Path(root)
+            (home / "auth.json").write_text(json.dumps({"token": "previous"}))
+
+            def open_browser(url):
+                passport = parse_qs(urlparse(url).query)["passport"][0]
+                raw = hashlib.md5((BASE + passport).encode()).hexdigest() + ":::new123"
+                callback_url = "estinelearn://token=" + base64.b64encode(raw.encode()).decode()
+                threading.Thread(target=handoff.receive_callback, args=(callback_url,)).start()
+                return True
+
+            with patch.object(handoff, "HOME", home), patch.object(handoff, "PENDING", home / "handoff.json"), patch(
+                    "estin_elearn.handoff.register_default_handler"), patch(
+                    "estin_elearn.handoff._post", side_effect=ElearnError("Moodle rejected the request.")) as post, patch(
+                    "estin_elearn.handoff.webbrowser.open", side_effect=open_browser), self.assertRaises(ElearnError):
+                handoff.login_default_browser()
+            post.assert_called_once_with("core_webservice_get_site_info", token="new123")
+            self.assertEqual(json.loads((home / "auth.json").read_text())["token"], "previous")
+            self.assertFalse((home / "handoff.json").exists())
+
+    def test_cancelled_login_cleans_pending_handoff(self):
+        with TemporaryDirectory() as root:
+            home = Path(root)
+            with patch.object(handoff, "HOME", home), patch.object(handoff, "PENDING", home / "handoff.json"), patch(
+                    "estin_elearn.handoff.register_default_handler"), patch(
+                    "estin_elearn.handoff.webbrowser.open", return_value=True), patch(
+                    "estin_elearn.handoff.select.select", side_effect=KeyboardInterrupt), self.assertRaises(KeyboardInterrupt):
+                handoff.login_default_browser()
+            self.assertFalse((home / "handoff.json").exists())
+
     def test_handoff_passport(self):
         passport = "random-value"
         raw = hashlib.md5((BASE + passport).encode()).hexdigest() + ":::abc123"

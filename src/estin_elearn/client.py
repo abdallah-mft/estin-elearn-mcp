@@ -97,8 +97,9 @@ def _token() -> str:
         raise ElearnError("Not signed in. Run 'estin-elearn login' in your terminal.") from exc
 
 
-def _post(function: str, params: dict | None = None) -> dict | list:
-    payload = {"wstoken": _token(), "wsfunction": function, "moodlewsrestformat": "json", **(params or {})}
+def _post(function: str, params: dict | None = None, *, token: str | None = None) -> dict | list:
+    payload = {"wstoken": token if token is not None else _token(),
+               "wsfunction": function, "moodlewsrestformat": "json", **(params or {})}
     request = Request(BASE + "/webservice/rest/server.php", data=urlencode(payload).encode(), method="POST")
     try:
         with build_opener(SameSiteRedirects).open(request, timeout=30) as response:
