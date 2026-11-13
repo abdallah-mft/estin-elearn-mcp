@@ -50,6 +50,11 @@ def moodle(function, params=None):
     raise AssertionError(function)
 
 
+def callback_for(passport, token="abc123"):
+    raw = hashlib.md5((BASE + passport).encode()).hexdigest() + ":::" + token
+    return "estinelearn://token=" + base64.b64encode(raw.encode()).decode()
+
+
 class ClientTests(unittest.TestCase):
     def test_linux_default_browser_handler(self):
         with TemporaryDirectory() as root:
@@ -130,6 +135,63 @@ class ClientTests(unittest.TestCase):
                     "estin_elearn.handoff.select.select", side_effect=KeyboardInterrupt), self.assertRaises(KeyboardInterrupt):
                 handoff.login_default_browser()
             self.assertFalse((home / "handoff.json").exists())
+
+    def test_manual_login_accepts_pasted_callback(self):
+        with TemporaryDirectory() as root:
+            home = Path(root)
+            prefix, _, payload = callback_for("passportvalue").partition("token=")
+            encoded = prefix + "token=" + payload.replace("+", "%2B").replace("/", "%2F").replace("=", "%3D")
+            with patch.object(handoff, "HOME", home), patch.object(handoff, "PENDING", home / "handoff.json"), patch.object(
+                    handoff, "FALLBACK", home / "callback.json"), patch("estin_elearn.client.HOME", home), patch(
+                    "estin_elearn.client.TOKEN_FILE", home / "auth.json"), patch(
+                    "estin_elearn.handoff.secrets.token_urlsafe", side_effect=["passportvalue", "noncevalue"]), patch(
+                    "estin_elearn.handoff.getpass.getpass", return_value="  <" + encoded + ">  "), patch(
+                    "estin_elearn.handoff._post", return_value={"userid": 12}) as post:
+                handoff.login_manual()
+            post.assert_called_once_with("core_webservice_get_site_info", token="abc123")
+            self.assertEqual(json.loads((home / "auth.json").read_text())["token"], "abc123")
+            self.assertFalse((home / "handoff.json").exists())
+            self.assertFalse((home / "callback.json").exists())
+
+    def test_manual_login_collects_browser_callback(self):
+        with TemporaryDirectory() as root:
+            home = Path(root)
+            fallback = home / "callback.json"
+
+            def launch(passport):
+                fallback.write_text(json.dumps({"passport": passport, "url": callback_for(passport, "stored1")}))
+                return BASE + "/admin/tool/mobile/launch.php"
+
+            with patch.object(handoff, "HOME", home), patch.object(handoff, "PENDING", home / "handoff.json"), patch.object(
+                    handoff, "FALLBACK", fallback), patch("estin_elearn.client.HOME", home), patch(
+                    "estin_elearn.client.TOKEN_FILE", home / "auth.json"), patch(
+                    "estin_elearn.handoff.launch_url", side_effect=launch), patch(
+                    "estin_elearn.handoff.getpass.getpass", return_value=""), patch(
+                    "estin_elearn.handoff._post", return_value={"userid": 12}):
+                handoff.login_manual()
+            self.assertEqual(json.loads((home / "auth.json").read_text())["token"], "stored1")
+            self.assertFalse(fallback.exists())
+
+    def test_receive_callback_stores_when_no_cli_is_waiting(self):
+        with TemporaryDirectory() as root:
+            home = Path(root)
+            pending = home / "handoff.json"
+            fallback = home / "callback.json"
+            pending.write_text(json.dumps({"passport": "bound", "nonce": "n", "port": 1}))
+            with patch.object(handoff, "PENDING", pending), patch.object(handoff, "FALLBACK", fallback):
+                handoff.receive_callback(callback_for("bound"))
+            stored = json.loads(fallback.read_text())
+            self.assertEqual(stored["passport"], "bound")
+            self.assertEqual(stored["url"], callback_for("bound"))
+
+    def test_receive_callback_ignores_other_schemes(self):
+        with TemporaryDirectory() as root:
+            home = Path(root)
+            pending = home / "handoff.json"
+            pending.write_text(json.dumps({"passport": "bound", "nonce": "n", "port": 1}))
+            with patch.object(handoff, "PENDING", pending), patch.object(handoff, "FALLBACK", home / "callback.json"):
+                handoff.receive_callback("https://example.test/")
+            self.assertFalse((home / "callback.json").exists())
 
     def test_handoff_passport(self):
         passport = "random-value"

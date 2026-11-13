@@ -9,7 +9,7 @@ import os
 import re
 from pathlib import Path
 from urllib.error import HTTPError, URLError
-from urllib.parse import parse_qs, urlencode, urlparse
+from urllib.parse import parse_qs, unquote, urlencode, urlparse
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 BASE = "https://elearn.estin.dz"
@@ -62,13 +62,19 @@ def safe_filename(name: str) -> str:
 def decode_handoff(url: str, passport: str) -> str:
     """Verify Moodle's passport binding before accepting the returned mobile token."""
     prefix = "estinelearn://token="
-    if not url.startswith(prefix):
+    value = url.strip()
+    # Chat clients and shells sometimes wrap a copied address in angle brackets.
+    if value.startswith("<") and value.endswith(">"):
+        value = value[1:-1].strip()
+    value = value.split()[0] if value.split() else ""
+    if value[:len(prefix)].lower() != prefix:
         raise ElearnError("Unexpected sign-in redirect; no token was saved.")
     expected = hashlib.md5((BASE + passport).encode()).hexdigest()
-    payload = url[len(prefix):]
-    # Windows may append a slash when activating a custom URL without a path.
-    # Try the original first because '/' can also be part of base64.
-    candidates = [payload, payload[:-1]] if payload.endswith("/") else [payload]
+    payload = value[len(prefix):].split("&", 1)[0]
+    # A copied address may be percent-encoded, and Windows may append a slash when
+    # activating a custom URL without a path. Try each form; '/' can also be base64.
+    decoded = {payload, unquote(payload)}
+    candidates = [candidate for item in decoded for candidate in (item, item[:-1] if item.endswith("/") else item)]
     for candidate in candidates:
         try:
             raw = base64.b64decode(candidate, validate=True).decode("utf-8")

@@ -10,7 +10,9 @@ from .client import ElearnClient, ElearnError
 def main() -> None:
     parser = argparse.ArgumentParser(prog="estin-elearn")
     commands = parser.add_subparsers(dest="command", required=True)
-    commands.add_parser("login", help="Sign in via your OS default browser (Windows/Linux)")
+    login = commands.add_parser("login", help="Sign in via your OS default browser (Windows/Linux)")
+    login.add_argument("--manual", action="store_true",
+                       help="Print the sign-in address and wait for the browser callback instead of opening a browser")
     commands.add_parser("courses", help="List your enrolled courses")
     resources = commands.add_parser("resources", help="List resources in a course")
     resources.add_argument("course_id", type=int)
@@ -25,8 +27,12 @@ def main() -> None:
         return
     try:
         if args.command == "login":
-            from .handoff import login_default_browser
-            login_default_browser()
+            if args.manual:
+                from .handoff import login_manual
+                login_manual()
+            else:
+                from .handoff import login_default_browser
+                login_default_browser()
             print("Signed in. Your Moodle service token is saved locally.")
         elif args.command == "courses":
             print(json.dumps(ElearnClient().courses(), indent=2, ensure_ascii=False))

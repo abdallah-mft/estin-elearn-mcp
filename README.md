@@ -24,6 +24,16 @@ If the Moodle administrator has forced a different mobile app URL scheme, login 
 
 If you're already signed in to Moodle in your browser, **do not sign out or click Google again**. Moodle's “already authenticated” confirmation is not the tool's login result; return to the terminal and let the login-start URL complete. If Firefox shows an error, check whether the address begins with `estinelearn://` or `https://` **without sharing the full address**. The first indicates a local protocol-handler problem; the second indicates the Moodle page did not finish loading. Try opening the Moodle login page directly and reloading the launch tab once. Ctrl+C cancels the waiting login command and removes its pending handoff file.
 
+If the handoff still fails, run the manual variant:
+
+```sh
+estin-elearn login --manual
+```
+
+It prints the sign-in address and does **not** open a browser. Open that address in the browser where ESTIN already works. If the browser accepts the callback (it may ask to open **ESTIN Elearn**), press Enter at the hidden prompt and the waiting command collects it. If the browser instead ends on an `estinelearn://` error page, copy that whole address from the address bar and paste it at the hidden prompt; it is checked against the request before anything is saved and is never echoed. This path still uses your normal browser and Google session; no password or Google data is handled by the tool.
+
+During a manual login the tool briefly keeps a callback in `~/.estin-elearn/callback.json` (owner-only permissions) when the OS handler fires while nothing is listening; it is deleted as soon as the login uses it. Delete it by hand if a login is abandoned.
+
 ## MCP clients
 
 Sign in from your terminal first, then configure a local stdio server in your agent. For clients using the `mcpServers` JSON format:
@@ -36,7 +46,7 @@ Use the full executable path if `estin-elearn-mcp` is not on your agent's PATH. 
 
 ## Security and limits
 
-- Tokens are stored only in `~/.estin-elearn/auth.json`; this file grants access to your account. Keep it private, and delete it to revoke this tool's local access. Moodle may continue honoring the issued token until revoked server-side.
+- Tokens are stored only in `~/.estin-elearn/auth.json`; this file grants access to your account. Keep it private, and delete it to revoke this tool's local access. Moodle may continue honoring the issued token until revoked server-side. A transient `callback.json` can exist during a manual login; it is deleted after use.
 - Never share passwords, verification codes, tokens, browser redirects, or this auth file. Do not commit downloaded materials. If an AI agent reads course content, its model provider may receive that content.
 - Downloads are limited to 30 MB and the ESTIN origin, checked for a PDF signature. Course discovery uses the signed-in account, not guessed course IDs. Be considerate of site rate limits and school policies.
 - Login supports Windows and Linux desktops; macOS and headless systems need a local URL-handler implementation. Courses and downloads require a successful live account test before broad use.
