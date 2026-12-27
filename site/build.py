@@ -42,8 +42,9 @@ def sheet(x, y, w, h, tilt=0, lines=3) -> str:
 HEAD = ('<path d="M92 14 214 9 219 90 95 94Z"/><path class="glass" d="M103 34 206 30 209 80 105 84Z"/>'
         '<circle class="cutout" cx="106" cy="23" r="4"/><circle class="cutout" cx="119" cy="22" r="4"/><circle class="cutout" cx="132" cy="22" r="4"/>'
         '<path class="face" d="M131 45l17 12-16 12M164 71l24-1"/>')
-WHEEL = '<circle cx="152" cy="153" r="27"/><circle class="cutout" cx="152" cy="153" r="14"/><path d="M149 141h6v24h-6ZM140 150h24v6h-24Z"/>'
-TORSO = '<path d="M143 90h22v14h-22Z"/><path d="M114 101 192 98 184 141 124 143Z"/><path class="accent" d="M127 112 178 110 176 121 129 123Z"/>'
+WHEEL = '<circle class="gap" cx="154" cy="156" r="24"/><circle class="cutout" cx="154" cy="156" r="9"/>'
+TORSO = '<path d="M144 90h21v13h-21Z"/><path d="M114 101 194 98 186 138 123 140Z"/>'
+BADGE = '<path class="accent" d="M132 111 176 109 174 119 134 121Z"/>'
 
 
 def plug(x, y, turn=0) -> str:
@@ -52,19 +53,19 @@ def plug(x, y, turn=0) -> str:
 
 def robot(x: float, y: float, scale: float = 1, pose: str = "carry", tail: bool = True) -> str:
     """260 x 180, standing on y. Poses: carry (brings a file), search (magnifier), away (back turned)."""
-    cable = '<path class="cable" d="M118 124C88 122 92 160 64 156"/>' + plug(66, 156, 180) if tail else ""
+    # Cable on the left, arm on the right, nothing crossing the body.
+    cable = '<path class="cable" d="M118 117C94 117 98 136 74 135"/>' + plug(76, 135, 180) if tail else ""
     front = {
-        "carry": '<g class="tilt">' + sheet(222, 62, 56, 70, 8) + '<path class="arm" d="M182 112 208 132 232 118"/><path d="M226 106 243 104 243 111 235 113 236 120 246 121 244 128 228 129Z"/></g>',
-        "search": '<path class="arm" d="M182 114 206 134 226 118"/><circle class="lens" cx="244" cy="98" r="22"/><path class="arm" d="M228 114 220 122"/>',
+        "carry": sheet(228, 44, 50, 72) + '<path class="arm" d="M190 113 220 123"/><path d="M215 118 284 115 284 124 216 128Z"/>',
+        "search": '<path class="arm" d="M190 113 222 121 237 103"/><circle class="lens" cx="251" cy="84" r="21"/>',
         "away": "",
     }[pose]
-    head = HEAD
+    head, badge = HEAD, BADGE
     if pose == "away":
-        head = ('<path d="M92 14 214 9 219 90 95 94Z"/><path class="vents" d="M124 36 184 34M125 50 185 48M125 64 186 62"/>')
-    if pose == "search":
-        head = f'<g transform="rotate(9 154 90)">{HEAD}</g>'
-    torso = TORSO if pose != "away" else TORSO.split('<path class="accent"')[0] + '<path class="arm" d="M118 112 100 134M188 110 206 132"/>'
-    return f'<g transform="translate({x} {y - 180 * scale:.1f}) scale({scale})"><g class="bot">{cable}{WHEEL}{torso}{head}{front}</g></g>'
+        badge = ""
+        head = '<path d="M92 14 214 9 219 90 95 94Z"/><path class="vents" d="M126 38 184 36M127 52 185 50M127 66 186 64"/>'
+    return (f'<g transform="translate({x} {y - 180 * scale:.1f}) scale({scale})">'
+            f'<g class="bot">{cable}{TORSO}{badge}{WHEEL}{head}{front}</g></g>')
 
 
 def window(x, y, w, h, body="") -> str:
@@ -145,6 +146,15 @@ def command(label: str, text: str, ident: str) -> str:
     return (f'<div class="cmd"><span class="cmd-label">{label}</span><code id="{ident}" tabindex="0">{text}</code>'
             f'<button class="btn small" type="button" data-copy="{ident}" aria-label="Copy: {label}">Copy</button></div>')
 
+
+ICONS = {
+    "Portfolio": '<path d="M2 8 30 7 30 28 3 28Z"/><path d="M11 8V3h10v5" class="o"/><path class="k" d="M3 16 13 18v-3h6v3l11-2v3l-11 2v2h-6v-2L3 19Z"/>',
+    "GitHub": '<path class="o" d="M9 9v14M23 12c0 7-14 4-14 10"/><circle cx="9" cy="6" r="5"/><circle cx="9" cy="26" r="5"/><circle cx="23" cy="9" r="5"/>',
+    "Report a problem": '<path d="M2 4 30 3 29 23 17 23 9 30 10 23 3 23Z"/><path class="k" d="M14 7h4l-1 8h-2ZM14 17h4v3h-4Z"/>',
+    "MIT License": '<path d="M5 2 21 2 27 8 27 30 5 30Z"/><path class="k" d="M9 9h9v3H9ZM9 15h14v3H9Z"/><circle class="k" cx="20" cy="24" r="3"/>',
+}
+LINKS = {"Portfolio": PORTFOLIO, "GitHub": REPO, "Report a problem": REPO + "/issues", "MIT License": REPO + "/blob/main/LICENSE"}
+FOOTER = "".join(f'<li><a href="{LINKS[name]}"><svg viewBox="0 0 32 32" aria-hidden="true">{icon}</svg>{name}</a></li>' for name, icon in ICONS.items())
 
 HTML = f"""<!doctype html>
 <html lang="en">
@@ -231,7 +241,7 @@ HTML = f"""<!doctype html>
     </dl>
   </section>
 </main>
-<footer><div class="wrap"><p>Made by <a href="{PORTFOLIO}">Meftah Wassim Abdallah</a>, a student at ESTIN.</p><ul><li><a href="{PORTFOLIO}">Portfolio</a></li><li><a href="{REPO}">GitHub</a></li><li><a href="{REPO}/issues">Report a problem</a></li><li><a href="{REPO}/blob/main/LICENSE">MIT License</a></li></ul></div></footer>
+<footer><ul class="wrap">{FOOTER}</ul></footer>
 </body>
 </html>
 """
