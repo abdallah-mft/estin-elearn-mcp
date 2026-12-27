@@ -1,16 +1,18 @@
 import base64
 import hashlib
+import io
 import json
 import subprocess
 import threading
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from urllib.parse import parse_qs, urlparse
 
-from estin_elearn.client import BASE, ElearnClient, ElearnError, decode_handoff, safe_filename, site_url
+from estin_elearn.client import BASE, ElearnClient, ElearnError, _post, decode_handoff, safe_filename, site_url
 from estin_elearn import handoff
 
 
@@ -18,10 +20,7 @@ class FakeResponse:
     url = BASE + "/webservice/pluginfile.php/99/mod_resource/content/0/test.pdf"
 
     def __init__(self, contents):
-        self.contents = contents
-
-    def read(self, maximum):
-        return self.contents[:maximum]
+        self.read = io.BytesIO(contents).read
 
     def __enter__(self):
         return self
@@ -35,6 +34,7 @@ class FakeOpener:
         self.contents = contents
 
     def open(self, request, timeout):
+        self.url = request.full_url
         return FakeResponse(self.contents)
 
 
@@ -43,6 +43,8 @@ def moodle(function, params=None):
         return {"userid": 12}
     if function == "core_enrol_get_users_courses":
         return [{"id": 480, "fullname": "Cloud Computing"}]
+    if function == "core_course_get_course_module":
+        return {"cm": {"id": params["cmid"], "course": 480}}
     if function == "core_course_get_contents":
         return [{"name": "Lecture", "modules": [{"id": 23, "name": "Chapter 1", "modname": "resource",
                  "contents": [{"type": "file", "filename": "Chapter 1.pdf",
@@ -52,7 +54,7 @@ def moodle(function, params=None):
 
 def callback_for(passport, token="abc123"):
     raw = hashlib.md5((BASE + passport).encode()).hexdigest() + ":::" + token
-    return "estinelearn://token=" + base64.b64encode(raw.encode()).decode()
+    return "moodlemobile://token=" + base64.b64encode(raw.encode()).decode()
 
 
 class ClientTests(unittest.TestCase):
@@ -75,7 +77,7 @@ class ClientTests(unittest.TestCase):
                     "estin_elearn.handoff.subprocess.run", side_effect=run):
                 handoff.register_linux_handler()
                 entry = (Path(root) / "applications" / "estin-elearn-auth.desktop").read_text()
-                self.assertIn("MimeType=x-scheme-handler/estinelearn;", entry)
+                self.assertIn("MimeType=x-scheme-handler/moodlemobile;", entry)
                 self.assertIn(" -m estin_elearn.handoff %u", entry)
 
     def test_linux_refuses_existing_handler(self):
@@ -92,7 +94,7 @@ class ClientTests(unittest.TestCase):
             def open_browser(url):
                 passport = parse_qs(urlparse(url).query)["passport"][0]
                 raw = hashlib.md5((BASE + passport).encode()).hexdigest() + ":::abc123"
-                callback_url = "estinelearn://token=" + base64.b64encode(raw.encode()).decode()
+                callback_url = "moodlemobile://token=" + base64.b64encode(raw.encode()).decode()
                 thread = threading.Thread(target=handoff.receive_callback, args=(callback_url,))
                 thread.start()
                 return True
@@ -113,7 +115,7 @@ class ClientTests(unittest.TestCase):
             def open_browser(url):
                 passport = parse_qs(urlparse(url).query)["passport"][0]
                 raw = hashlib.md5((BASE + passport).encode()).hexdigest() + ":::new123"
-                callback_url = "estinelearn://token=" + base64.b64encode(raw.encode()).decode()
+                callback_url = "moodlemobile://token=" + base64.b64encode(raw.encode()).decode()
                 threading.Thread(target=handoff.receive_callback, args=(callback_url,)).start()
                 return True
 
@@ -196,7 +198,7 @@ class ClientTests(unittest.TestCase):
     def test_handoff_passport(self):
         passport = "random-value"
         raw = hashlib.md5((BASE + passport).encode()).hexdigest() + ":::abc123"
-        url = "estinelearn://token=" + base64.b64encode(raw.encode()).decode()
+        url = "moodlemobile://token=" + base64.b64encode(raw.encode()).decode()
         self.assertEqual(decode_handoff(url, passport), "abc123")
         self.assertEqual(decode_handoff(url + "/", passport), "abc123")
         with self.assertRaises(ElearnError):
@@ -216,22 +218,87 @@ class ClientTests(unittest.TestCase):
         with patch("estin_elearn.client._post", side_effect=moodle):
             client = ElearnClient()
             self.assertEqual(client.courses(), [{"id": 480, "name": "Cloud Computing"}])
-            self.assertEqual(client.resources(480)[0]["files"], [{"name": "Chapter 1.pdf", "is_pdf": True}])
+            self.assertEqual(client.resources(480)[0]["files"], [{"name": "Chapter 1.pdf", "size": None}])
             with patch("estin_elearn.client._token", return_value="abc123"), patch(
                     "estin_elearn.client.build_opener", return_value=FakeOpener(b"%PDF-1.7\nexample")):
                 with TemporaryDirectory() as root:
-                    destination = client.download_pdf(23, Path(root))
+                    [destination] = client.download(23, Path(root))
                     self.assertEqual(destination.name, "Chapter 1.pdf")
                     self.assertTrue(destination.read_bytes().startswith(b"%PDF-"))
-                    with self.assertRaises(ElearnError):
-                        client.download_pdf(23, Path(root))
+                    self.assertEqual(destination.parent.name, "Cloud Computing")
+                    [second] = client.download(23, Path(root))
+                    self.assertEqual(second.name, "Chapter 1.pdf")
 
     def test_non_pdf_rejected(self):
         with patch("estin_elearn.client._post", side_effect=moodle), patch(
                 "estin_elearn.client._token", return_value="abc123"), patch(
                 "estin_elearn.client.build_opener", return_value=FakeOpener(b"<html>login</html>")):
             with TemporaryDirectory() as root, self.assertRaises(ElearnError):
-                ElearnClient().download_pdf(23, Path(root))
+                ElearnClient().download(23, Path(root))
+
+    def test_webservice_url_is_not_prefixed_twice(self):
+        for prefix in ("/webservice/pluginfile.php", "/pluginfile.php"):
+            opener = FakeOpener(b"data")
+            file = {"filename": "a.zip", "filepath": "/sub/", "filesize": 4,
+                    "fileurl": BASE + prefix + "/9/a.zip?forcedownload=1"}
+            with TemporaryDirectory() as root, patch("estin_elearn.client._token", return_value="abc123"), patch(
+                    "estin_elearn.client.build_opener", return_value=opener):
+                path = ElearnClient()._download_file(file, Path(root), 23)
+                self.assertEqual(path, Path(root) / "sub" / "a.zip")
+                self.assertEqual(path.read_bytes(), b"data")
+                # Same size already on disk: returned without a second request.
+                opener.url = None
+                self.assertEqual(ElearnClient()._download_file(file, Path(root), 23), path)
+                self.assertIsNone(opener.url)
+                self.assertEqual([p.name for p in path.parent.iterdir()], ["a.zip"])
+            opener = FakeOpener(b"truncated")
+            with TemporaryDirectory() as root, patch("estin_elearn.client._token", return_value="abc123"), patch(
+                    "estin_elearn.client.build_opener", return_value=opener), self.assertRaises(ElearnError):
+                ElearnClient()._download_file(file, Path(root), 23)
+            self.assertEqual(urlparse(opener.url).path, "/webservice/pluginfile.php/9/a.zip")
+
+    def test_name_clash_keeps_both_files(self):
+        file = {"filename": "a.zip", "filesize": 4, "fileurl": BASE + "/pluginfile.php/9/a.zip"}
+        with TemporaryDirectory() as root, patch("estin_elearn.client._token", return_value="abc123"), patch(
+                "estin_elearn.client.build_opener", side_effect=lambda *_: FakeOpener(b"data")):
+            (Path(root) / "a.zip").write_bytes(b"other content")
+            path = ElearnClient()._download_file(file, Path(root), 23)
+            self.assertEqual(path.name, "a (23).zip")
+            self.assertEqual((Path(root) / "a.zip").read_bytes(), b"other content")
+
+    def test_parallel_downloads_of_one_file(self):
+        file = {"filename": "a.zip", "filesize": 4, "fileurl": BASE + "/pluginfile.php/9/a.zip"}
+        barrier = threading.Barrier(6)
+
+        class SlowOpener(FakeOpener):
+            def open(self, request, timeout):
+                barrier.wait(10)  # Every worker is past the "already downloaded" check.
+                return super().open(request, timeout)
+
+        with TemporaryDirectory() as root, patch("estin_elearn.client._token", return_value="abc123"), patch(
+                "estin_elearn.client.build_opener", side_effect=lambda *_: SlowOpener(b"data")):
+            with ThreadPoolExecutor(6) as pool:
+                paths = list(pool.map(lambda _: ElearnClient()._download_file(file, Path(root), 23), range(6)))
+            self.assertEqual(set(paths), {Path(root) / "a.zip"})
+            self.assertEqual([p.name for p in Path(root).iterdir()], ["a.zip"])
+            self.assertEqual((Path(root) / "a.zip").read_bytes(), b"data")
+
+    def test_expired_login_message(self):
+        class Opener:
+            def open(self, request, timeout):
+                return FakeResponse(b'{"exception":"x","errorcode":"invalidtoken"}')
+
+        with patch("estin_elearn.client.build_opener", return_value=Opener()), self.assertRaisesRegex(
+                ElearnError, "estin-elearn login"):
+            _post("core_webservice_get_site_info", token="abc123")
+
+    def test_course_not_enrolled_rejected(self):
+        def other(function, params=None):
+            if function == "core_course_get_course_module":
+                return {"cm": {"id": 23, "course": 999}}
+            return moodle(function, params)
+        with patch("estin_elearn.client._post", side_effect=other), self.assertRaises(ElearnError):
+            ElearnClient().download(23, Path("unused"))
 
     def test_safe_filename(self):
         self.assertEqual(safe_filename("../chapter?.pdf"), "_chapter_.pdf")

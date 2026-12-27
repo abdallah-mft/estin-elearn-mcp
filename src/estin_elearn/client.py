@@ -7,6 +7,8 @@ import hashlib
 import json
 import os
 import re
+import tempfile
+from http.client import HTTPException
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, unquote, urlencode, urlparse
@@ -15,7 +17,8 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 BASE = "https://elearn.estin.dz"
 HOME = Path.home() / ".estin-elearn"
 TOKEN_FILE = HOME / "auth.json"
-MAX_PDF_BYTES = 30 * 1024 * 1024
+MAX_FILE_BYTES = 2 * 1024 * 1024 * 1024
+FILE_MODULES = ("resource", "folder")
 
 
 class ElearnError(Exception):
@@ -61,7 +64,7 @@ def safe_filename(name: str) -> str:
 
 def decode_handoff(url: str, passport: str) -> str:
     """Verify Moodle's passport binding before accepting the returned mobile token."""
-    prefix = "estinelearn://token="
+    prefix = "moodlemobile://token="
     value = url.strip()
     # Chat clients and shells sometimes wrap a copied address in angle brackets.
     if value.startswith("<") and value.endswith(">"):
@@ -119,9 +122,29 @@ def _post(function: str, params: dict | None = None, *, token: str | None = None
         raise ElearnError("Moodle web service is unavailable or returned an invalid response.") from exc
     if not isinstance(data, (dict, list)):
         raise ElearnError("Moodle returned an unexpected response.")
+    if isinstance(data, dict) and data.get("errorcode") == "invalidtoken":
+        raise ElearnError("Your ESTIN login has expired. Run 'estin-elearn login' in a terminal, then retry.")
     if isinstance(data, dict) and "exception" in data:
-        raise ElearnError("Moodle rejected the request. Your session may have expired or this service may be unavailable.")
+        raise ElearnError("Moodle rejected the request. The ID may be wrong or not accessible to your account.")
     return data
+
+
+def _same_file(path: Path, size: int | None) -> bool:
+    return size is not None and path.is_file() and path.stat().st_size == size
+
+
+def _place(partial: Path, destination: Path) -> bool:
+    """Move a finished download into place atomically, without ever overwriting."""
+    try:
+        os.link(partial, destination)
+        return True
+    except FileExistsError:
+        return False
+    except OSError:  # The filesystem has no hard links (exFAT, some network drives).
+        if destination.exists():
+            return False
+        partial.rename(destination)
+        return True
 
 
 class ElearnClient:
@@ -141,52 +164,85 @@ class ElearnClient:
         result = []
         for section in sections:
             for module in section.get("modules", []):
-                if module.get("modname") != "resource" or not module.get("uservisible", True):
+                if module.get("modname") not in FILE_MODULES or not module.get("uservisible", True):
                     continue
-                files = [f for f in module.get("contents", []) if f.get("type") == "file"]
+                files = [f for f in (module.get("contents") or []) if f.get("type") == "file"]
                 result.append({"id": module["id"], "name": module["name"], "section": section.get("name", ""),
-                               "files": [{"name": f["filename"], "is_pdf": f["filename"].lower().endswith(".pdf")}
+                               "files": [{"name": f["filename"], "size": f.get("filesize")}
                                          for f in files]})
         return result
 
-    def download_pdf(self, identifier: int, directory: Path) -> Path:
+    def download(self, identifier: int, directory: Path) -> list[Path]:
+        """Download every file of one resource or folder activity."""
         identifier = resource_id(identifier)
-        # Enumerate only the student's enrolled courses; do not guess other course IDs.
-        matching = []
-        for course in self.courses():
-            sections = _post("core_course_get_contents", {"courseid": course["id"]})
-            for section in sections:
-                for module in section.get("modules", []):
-                    if module.get("id") == identifier and module.get("modname") == "resource" and module.get("uservisible", True):
-                        matching += [f for f in module.get("contents", [])
-                                     if f.get("type") == "file" and f.get("filename", "").lower().endswith(".pdf")]
-        if len(matching) != 1:
-            raise ElearnError("Expected exactly one PDF in this resource. Check its ID and files with 'resources'.")
-        file = matching[0]
+        info = _post("core_course_get_course_module", {"cmid": identifier})
+        course = info.get("cm", {}).get("course") if isinstance(info, dict) else None
+        # Only the student's enrolled courses; do not follow other course IDs.
+        names = {c["id"]: c["name"] for c in self.courses()}
+        if course not in names:
+            raise ElearnError("This resource is not in one of your courses.")
+        files = []
+        for section in _post("core_course_get_contents", {"courseid": course}):
+            for module in section.get("modules", []):
+                if (module.get("id") == identifier and module.get("modname") in FILE_MODULES
+                        and module.get("uservisible", True)):
+                    files += [f for f in (module.get("contents") or []) if f.get("type") == "file"]
+        if not files:
+            raise ElearnError("No downloadable files in this resource. Check its ID with 'resources'.")
+        directory = directory.expanduser().resolve() / safe_filename(names[course])[:60].strip(" .")
+        return [self._download_file(file, directory, identifier) for file in files]
+
+    def _download_file(self, file: dict, directory: Path, identifier: int) -> Path:
         original = site_url(file["fileurl"])
         parsed = urlparse(original)
-        path = parsed.path.replace("/pluginfile.php/", "/webservice/pluginfile.php/", 1)
+        path = parsed.path
+        if not path.startswith("/webservice/"):
+            path = "/webservice" + path
         url = BASE + path + "?" + urlencode({"token": _token(), **{k: v[0] for k, v in parse_qs(parsed.query).items()}})
-        filename = safe_filename(file["filename"])
-        directory = directory.expanduser().resolve()
-        destination = directory / filename
-        if destination.exists():
-            raise ElearnError(f"File already exists: {destination}. Move it before retrying.")
-        # Refuse cross-host redirects so the Moodle token never reaches a third party.
+        # Folder activities can hold subfolders; safe_filename strips separators and "..".
+        for part in (file.get("filepath") or "/").split("/"):
+            if part:
+                directory = directory / safe_filename(part)[:60].strip(" .")
+        name = Path(safe_filename(file["filename"]))
+        name = name.with_name(name.stem[:100].strip(" .") + name.suffix)
+        # Teachers reuse names such as "Chapitre 1.pdf", so a clash falls back to a
+        # name carrying the activity ID. Never overwrite either one.
+        candidates = [directory / name, directory / f"{name.stem} ({identifier}){name.suffix}"]
+        size = file.get("filesize")
+        for destination in candidates:
+            if _same_file(destination, size):
+                return destination  # Already downloaded; lets a partly finished folder resume.
+        if all(destination.exists() for destination in candidates):
+            raise ElearnError(f"A different file already exists: {candidates[-1]}. Move it before retrying.")
+        directory.mkdir(parents=True, exist_ok=True)
+        # A unique temporary name, because several agents may fetch the same file at once.
+        descriptor, partial_name = tempfile.mkstemp(suffix=".part", dir=directory)
+        partial = Path(partial_name)
+        output = os.fdopen(descriptor, "wb")
         try:
+            # Refuse cross-host redirects so the Moodle token never reaches a third party.
             with build_opener(SameSiteRedirects).open(Request(url, method="GET"), timeout=60) as response:
                 if urlparse(response.url).scheme != "https" or urlparse(response.url).netloc != "elearn.estin.dz":
                     raise ElearnError("File redirected outside ESTIN; download cancelled.")
-                content = response.read(MAX_PDF_BYTES + 1)
-        except (HTTPError, URLError, TimeoutError) as exc:
-            raise ElearnError("PDF download failed. Check the resource and your login.") from exc
-        if len(content) > MAX_PDF_BYTES or not content.startswith(b"%PDF-"):
-            raise ElearnError("Resource is not a PDF or exceeds the 30 MB limit.")
-        directory.mkdir(parents=True, exist_ok=True)
-        # Exclusive create: never overwrite a file, even when two processes race.
-        try:
-            with destination.open("xb") as output:
-                output.write(content)
-        except FileExistsError as exc:
-            raise ElearnError("File already exists; download cancelled.") from exc
-        return destination
+                written, head = 0, b""
+                with output:
+                    while chunk := response.read(1024 * 1024):
+                        head = head or chunk[:5]
+                        written += len(chunk)
+                        if written > MAX_FILE_BYTES:
+                            raise ElearnError("File exceeds the 2 GB limit.")
+                        output.write(chunk)
+            # Moodle can answer 200 with an error page, so check what arrived.
+            if size is not None and written != size:
+                raise ElearnError(f"Incomplete or unexpected download: {name}. Retry.")
+            if name.suffix.lower() == ".pdf" and head != b"%PDF-":
+                raise ElearnError(f"Moodle did not return a valid PDF: {name}.")
+            for destination in candidates:
+                if _place(partial, destination) or _same_file(destination, written):
+                    return destination
+            raise ElearnError(f"A different file already exists: {candidates[-1]}. Move it before retrying.")
+        except (HTTPError, URLError, TimeoutError, ConnectionError, HTTPException) as exc:
+            raise ElearnError("Download failed. Check the resource and your login.") from exc
+        finally:
+            output.close()
+            partial.unlink(missing_ok=True)

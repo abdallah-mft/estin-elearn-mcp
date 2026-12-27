@@ -16,7 +16,7 @@ def main() -> None:
     commands.add_parser("courses", help="List your enrolled courses")
     resources = commands.add_parser("resources", help="List resources in a course")
     resources.add_argument("course_id", type=int)
-    download = commands.add_parser("download", help="Download a PDF resource by activity ID")
+    download = commands.add_parser("download", help="Download all files of a resource or folder by activity ID")
     download.add_argument("resource_id", type=int)
     download.add_argument("--directory", type=Path, default=Path("downloads"))
     commands.add_parser("serve", help="Run the local stdio MCP server")
@@ -39,7 +39,8 @@ def main() -> None:
         elif args.command == "resources":
             print(json.dumps(ElearnClient().resources(args.course_id), indent=2, ensure_ascii=False))
         elif args.command == "download":
-            print(ElearnClient().download_pdf(args.resource_id, args.directory))
+            for path in ElearnClient().download(args.resource_id, args.directory):
+                print(path)
     except ElearnError as exc:
         parser.exit(1, f"Error: {exc}\n")
     except KeyboardInterrupt:

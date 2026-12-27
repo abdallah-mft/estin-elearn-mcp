@@ -16,7 +16,13 @@ from urllib.parse import urlencode
 
 from .client import BASE, HOME, ElearnError, _post, decode_handoff, save_token
 
-SCHEME = "estinelearn"
+# Must be the official app's scheme: Moodle's forcedurlscheme setting (default
+# "moodlemobile") overrides the urlscheme parameter sent in the launch URL.
+SCHEME = "moodlemobile"
+# Moodle's ID for "Connexion avec Google @estin.dz" (tool_mobile_get_public_config).
+# Like the phone app, go straight to Google: Moodle's own login page stops on an
+# "already authenticated" notice when the browser has a session.
+GOOGLE_ISSUER_ID = 1
 PENDING = HOME / "handoff.json"
 # A callback the browser delivered while no CLI was listening, kept only long
 # enough for a manual login to collect it.
@@ -25,7 +31,8 @@ FALLBACK = HOME / "callback.json"
 
 def launch_url(passport: str) -> str:
     return BASE + "/admin/tool/mobile/launch.php?" + urlencode(
-        {"service": "moodle_mobile_app", "passport": passport, "urlscheme": SCHEME}
+        {"service": "moodle_mobile_app", "passport": passport, "urlscheme": SCHEME,
+         "oauthsso": GOOGLE_ISSUER_ID}
     )
 
 
@@ -48,7 +55,8 @@ def register_windows_handler() -> None:
     try:
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER, key + r"\shell\open\command") as existing:
             previous, _ = winreg.QueryValueEx(existing, "")
-            if previous != command:
+            # Our own entry from another Python or virtual environment may be replaced.
+            if previous != command and "-m estin_elearn.handoff" not in previous:
                 raise ElearnError("The local sign-in URL handler is registered to another program; cannot replace it.")
     except FileNotFoundError:
         pass
@@ -68,7 +76,7 @@ def linux_desktop_entry(executable: str) -> str:
     escaped = escaped.replace("%", "%%")
     return ("[Desktop Entry]\nType=Application\nName=ESTIN Elearn Auth\n"
             f'Exec="{escaped}" -m estin_elearn.handoff %u\n'
-            "Terminal=false\nNoDisplay=true\nMimeType=x-scheme-handler/estinelearn;\n")
+            "Terminal=false\nNoDisplay=true\nMimeType=x-scheme-handler/moodlemobile;\n")
 
 
 def register_linux_handler() -> None:
@@ -86,7 +94,7 @@ def register_linux_handler() -> None:
         applications.mkdir(parents=True, exist_ok=True)
         desktop = applications / name
         entry = linux_desktop_entry(sys.executable)
-        if desktop.exists() and desktop.read_text(encoding="utf-8") != entry:
+        if desktop.exists() and "-m estin_elearn.handoff" not in desktop.read_text(encoding="utf-8"):
             raise ElearnError("An existing ESTIN Elearn desktop handler differs from this installation; cannot replace it.")
         desktop.write_text(entry, encoding="utf-8")
         subprocess.run(["xdg-mime", "default", name, mime], capture_output=True, check=True, timeout=10)
@@ -163,7 +171,7 @@ def login_manual(timeout: float = 300) -> None:
     try:
         print("Open this address in the browser where ESTIN is already signed in:", file=sys.stderr)
         print(launch_url(passport), file=sys.stderr)
-        print("If the browser ends on an estinelearn:// address, copy it. If it just offers to open", file=sys.stderr)
+        print("If the browser ends on a moodlemobile:// address, copy it. If it just offers to open", file=sys.stderr)
         print("ESTIN Elearn, accept that and leave the address blank. Nothing pasted is echoed.", file=sys.stderr)
         pasted = getpass.getpass("Callback address (hidden, Enter to wait for the browser): ").strip()
         if pasted:
