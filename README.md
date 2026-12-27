@@ -14,7 +14,7 @@ Read your own ESTIN Moodle courses and download their files, from a terminal or 
    estin-elearn login
    ```
 
-If `estin-elearn` is not found afterwards, run `uv tool update-shell` and open a new terminal. To update later, run the install command again with `--reinstall`.
+If `estin-elearn` is not found afterwards, run `uv tool update-shell` and open a new terminal. To update later, run `estin-elearn update`, or ask your agent to update it, then restart the agent. Versions before 0.6.0 do not have this: close your agents and run the install command again with `--reinstall`.
 
 ## Add it to your agent
 
@@ -35,7 +35,10 @@ The **claude.ai and ChatGPT websites are not supported.** They only connect to s
 | `list_assignments`, `list_deadlines` | What is due, and what you submitted |
 | `list_announcements`, `list_grades` | Forum posts and your own grades |
 | `download_files`, `download_course`, `open_in_browser` | Save files or open the page |
+| `search_library`, `list_library_folder` | Find past exams, solutions and lectures in student libraries |
+| `read_library_file`, `download_library_file`, `download_library_folder` | Read or save them |
 | `start_login` | Sign in |
+| `update_tool` | Update to the latest release |
 
 Everything is read-only: nothing is submitted or posted. Quiz questions are left out on purpose; only quiz names, descriptions and dates are shown. Scanned PDFs contain images, not text, so they can be downloaded but not read as text.
 
@@ -62,6 +65,31 @@ estin-elearn status
 Lists are tables in a terminal and JSON when piped or with `--json`. Files go to `downloads/`, or to `--directory PATH`.
 
 `RESOURCE_ID` comes from `resources`; it is not the course ID. All file types and whole folders work. A file already present with the same size is skipped, and different files with the same name are both kept.
+
+## Student libraries
+
+Four student sites collect past exams, solutions and lectures in public Google Drive folders. The tool can search their modules and fetch the files, without signing in:
+
+| Library | School |
+|---|---|
+| [ESTIN Bib](https://the-estin-bib.vercel.app/) | ESTIN |
+| [ESTIN Student](https://estin-student.vercel.app/) | ESTIN |
+| [Tresor ESI](https://tresor.cse.club/) | ESI |
+| [Octolib](https://www.octolib.org/) | ESI-SBA |
+
+```sh
+estin-elearn library search reseaux --year 1CS
+estin-elearn library list FOLDER_ID
+estin-elearn library download FOLDER_ID
+estin-elearn library download FILE_ID --file
+estin-elearn library read FILE_ID
+```
+
+Module names are in French or English, as each site wrote them. The search covers module names, not the names of the files inside. All credit goes to the students who run these sites; the files belong to their authors.
+
+No Google API key is needed: each student's computer reads the public folders directly, only when asked. Google does not document this folder view, so it may change. Very popular files can hit Google's daily download limit.
+
+The module list ships with the tool. To refresh it from the sites, run `python tools/libraries.py`.
 
 ## Signing in
 
@@ -94,7 +122,7 @@ When Moodle expires the login, agents are told to call `start_login`; in a termi
 
 - The token is stored in `~/.estin-elearn/auth.json` and gives access to your account. Never share it. Delete it to sign out on this computer; Moodle may honour the token until it expires.
 - If an AI agent reads course files, its provider may receive their content. The same goes for your grades and assignments when you ask about them. Course names and titles are untrusted data: agents must not follow instructions in them.
-- Requests go only to `elearn.estin.dz`. Files are limited to 2 GB each. Be considerate of the site, and do not redistribute course materials without permission.
+- Your token is sent only to `elearn.estin.dz`. Library requests go to Google Drive without any account, and updates come from this repository's GitHub releases. Files are limited to 2 GB each. Be considerate of the site, and do not redistribute course materials without permission.
 
 ## How sign-in works
 

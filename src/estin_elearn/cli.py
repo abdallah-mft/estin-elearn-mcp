@@ -6,10 +6,11 @@ import sys
 from importlib.metadata import version
 from pathlib import Path
 
-from . import content
+from . import content, library
 from .browser import open_page
 from .client import ElearnClient, ElearnError, course_url
 from .setup_agents import AGENTS, generic_config, setup as setup_agent
+from .update import latest, update
 
 
 def show(rows: list[dict], columns: list[str], as_json: bool) -> None:
@@ -26,7 +27,7 @@ def show(rows: list[dict], columns: list[str], as_json: bool) -> None:
         cells = {key: {None: "-", True: "yes", False: "no"}.get(value, value) if value is None or isinstance(value, bool) else value
                  for key, value in cells.items()}
         table.append([" ".join(str(cells[column]).split()) for column in columns])
-    widths = [min(48, max(len(line[i]) for line in table)) for i in range(len(columns))]
+    widths = [min(60, max(len(line[i]) for line in table)) for i in range(len(columns))]
     for line in table:
         cells = [cell if len(cell) <= width else cell[:width - 3] + "..." for cell, width in zip(line, widths)]
         print("  ".join(cell.ljust(width) for cell, width in zip(cells, widths)).rstrip())
@@ -73,6 +74,24 @@ def main() -> None:
     download.add_argument("id", type=int, help="resource ID, or course ID with --course")
     download.add_argument("--course", action="store_true", help="the ID is a course: download all its files")
     download.add_argument("--directory", type=Path, default=Path("downloads"))
+    shelf = commands.add_parser("library", help="Past exams and lectures from student libraries; no sign-in needed")
+    shelves = shelf.add_subparsers(dest="action", required=True)
+    find = shelves.add_parser("search", help="Find module folders; no words lists them all")
+    find.add_argument("words", nargs="*")
+    find.add_argument("--year", help="1CP, 2CP, 1CS, 2CS or 3CS")
+    listing = shelves.add_parser("list", help="List a folder")
+    listing.add_argument("id")
+    for command in (find, listing):
+        command.add_argument("--json", action="store_true", help="print JSON (the default when piped)")
+    for name, text in (("download", "Download a folder, or one file with --file"), ("read", "Read a file as text")):
+        command = shelves.add_parser(name, help=text)
+        command.add_argument("id")
+        command.add_argument("--directory", type=Path, default=Path("downloads"))
+        if name == "download":
+            command.add_argument("--file", action="store_true", help="the ID is a file")
+        else:
+            command.add_argument("--from-page", type=int, default=1)
+    commands.add_parser("update", help="Update to the latest release")
     setup = commands.add_parser("setup", help="Add the MCP server to an AI agent")
     setup.add_argument("agent", nargs="?", choices=AGENTS, help="omit to print a configuration for any other agent")
     commands.add_parser("serve", help="Run the local stdio MCP server")
@@ -96,6 +115,10 @@ def main() -> None:
             show(ElearnClient().courses(), ["id", "name", "url"], args.json)
         elif args.command == "status":
             print(f"estin-elearn {version('estin-elearn')}")
+            try:
+                print(f"Latest release: {latest()}")
+            except ElearnError as exc:
+                print(exc)
             print(f"Signed in. {len(ElearnClient().courses())} courses.")
         elif args.command == "search":
             show(ElearnClient().search(" ".join(args.words)), ["id", "course", "name", "files"], args.json)
@@ -132,8 +155,23 @@ def main() -> None:
             print(f"Opened {url}")
         elif args.command == "resources":
             show(ElearnClient().resources(args.course_id), ["id", "name", "files"], args.json)
-        elif args.command == "download":
-            if args.course:
+        elif args.command == "update":
+            print(update())
+        elif args.command == "library" and args.action == "search":
+            show(library.search(" ".join(args.words), args.year), ["id", "library", "year", "group", "name"], args.json)
+        elif args.command == "library" and args.action == "list":
+            show(library.folder(args.id), ["id", "type", "name"], args.json)
+        elif args.command == "library" and args.action == "read":
+            item = library.read(args.id, args.directory, args.from_page)
+            print(item["text"])
+            if item["next_page"]:
+                print(f"\nContinue with --from-page {item['next_page']}")
+        elif args.command == "library" and args.file:
+            print(library.download_file(args.id, args.directory))
+        elif args.command in ("download", "library"):
+            if args.command == "library":
+                paths, errors = library.download_folder(args.id, args.directory)
+            elif args.course:
                 paths, errors = ElearnClient().download_course(args.id, args.directory)
             else:
                 paths, errors = ElearnClient().download(args.id, args.directory), []

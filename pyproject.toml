@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "estin-elearn"
-version = "0.5.0"
+version = "0.6.0"
 description = "Local read-only Moodle CLI and MCP server for ESTIN students"
 readme = "README.md"
 license = { file = "LICENSE" }
@@ -16,6 +16,9 @@ dependencies = ["mcp>=2,<3", "pypdf>=5"]
 [project.scripts]
 estin-elearn = "estin_elearn.cli:main"
 estin-elearn-mcp = "estin_elearn.server:main"
+
+[tool.setuptools.package-data]
+estin_elearn = ["libraries.json"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

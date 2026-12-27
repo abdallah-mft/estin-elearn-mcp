@@ -133,7 +133,12 @@ def _read_file(module: dict, directory: Path, file_name: str | None, first_page:
         raise ElearnError("No such file here. Files: " + ", ".join(names))
     if not wanted.lower().endswith(READABLE):
         raise ElearnError(f"{wanted} cannot be read as text. Download it instead.")
-    content = pages(ElearnClient().download(module["id"], directory, wanted)[0])
+    return {"file": wanted, **excerpt(ElearnClient().download(module["id"], directory, wanted)[0], first_page)}
+
+
+def excerpt(path: Path, first_page: int) -> dict:
+    """As many whole pages as fit in one answer, starting from first_page."""
+    content = pages(path)
     if not 1 <= first_page <= max(1, len(content)):
         raise ElearnError(f"This file has {len(content)} pages.")
     text, page = "", first_page
@@ -142,7 +147,7 @@ def _read_file(module: dict, directory: Path, file_name: str | None, first_page:
         page += 1
     if not any(content):
         text = "No text found: the pages are probably scanned images. Download the file and look at it instead."
-    return {"file": wanted, "text": text.strip(), "pages": len(content),
+    return {"text": text.strip(), "pages": len(content),
             "next_page": page if page <= len(content) else None}
 
 
