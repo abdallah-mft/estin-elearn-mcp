@@ -1,0 +1,105 @@
+"""Add the local MCP server to an AI agent's own configuration."""
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+import sysconfig
+import tempfile
+from pathlib import Path
+
+from .client import ElearnError
+
+NAME = "estin-elearn"
+# Agents with a command of their own: it knows its current config format, we do not.
+COMMANDS = {
+    "claude-code": ("claude", ["mcp", "add", "--scope", "user", NAME, "--"]),
+    "codex": ("codex", ["mcp", "add", NAME, "--"]),
+    "gemini": ("gemini", ["mcp", "add", "--scope", "user", NAME]),
+    "opencode": ("opencode", ["mcp", "add", NAME, "--global", "--"]),
+}
+FILES = ("claude-desktop", "cursor", "vscode")
+AGENTS = sorted([*COMMANDS, *FILES])
+
+
+def server_command() -> str:
+    """Absolute path, because desktop apps often do not see the terminal's PATH."""
+    name = "estin-elearn-mcp" + (".exe" if sys.platform == "win32" else "")
+    for directory in (Path(sys.argv[0]).parent, Path(sysconfig.get_path("scripts")), Path(sys.executable).parent):
+        if (directory / name).is_file():
+            return str((directory / name).absolute())
+    found = shutil.which("estin-elearn-mcp")
+    if not found:
+        raise ElearnError("Could not find the estin-elearn-mcp command. Reinstall estin-elearn.")
+    return str(Path(found).absolute())
+
+
+def generic_config() -> str:
+    return json.dumps({"mcpServers": {NAME: {"command": server_command()}}}, indent=2)
+
+
+def config_file(agent: str) -> tuple[Path, str, dict]:
+    if sys.platform == "win32":
+        apps = Path(os.environ.get("APPDATA", Path.home() / "AppData" / "Roaming"))
+    elif sys.platform == "darwin":
+        apps = Path.home() / "Library" / "Application Support"
+    else:
+        apps = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
+    entry = {"command": server_command()}
+    if agent == "cursor":
+        return Path.home() / ".cursor" / "mcp.json", "mcpServers", entry
+    if agent == "claude-desktop":
+        return apps / "Claude" / "claude_desktop_config.json", "mcpServers", entry
+    return apps / "Code" / "User" / "mcp.json", "servers", {"type": "stdio", **entry}
+
+
+def add_to_file(path: Path, key: str, entry: dict) -> None:
+    """Add one entry and keep the rest. A file we cannot parse is left untouched."""
+    manual = f"Add this under \"{key}\" yourself:\n" + json.dumps({NAME: entry}, indent=2)
+    path = path.resolve()  # Write through a symlinked dotfile instead of replacing it.
+    try:
+        text = path.read_text(encoding="utf-8-sig") if path.exists() else ""
+        data = json.loads(text) if text.strip() else {}
+        if not isinstance(data, dict) or not isinstance(data.setdefault(key, {}), dict):
+            raise ValueError()
+    except ValueError as exc:
+        raise ElearnError(f"{path} is not plain JSON (it may contain comments), so it was not changed. {manual}") from exc
+    data[key][NAME] = entry
+    path.parent.mkdir(parents=True, exist_ok=True)
+    descriptor, temporary = tempfile.mkstemp(dir=path.parent, suffix=".tmp")
+    try:
+        with os.fdopen(descriptor, "w", encoding="utf-8") as output:
+            json.dump(data, output, indent=2, ensure_ascii=False)
+            output.write("\n")
+        if path.exists():
+            shutil.copymode(path, temporary)
+        os.replace(temporary, path)
+    finally:
+        Path(temporary).unlink(missing_ok=True)
+
+
+def setup(agent: str) -> str:
+    if agent in FILES:
+        path, key, entry = config_file(agent)
+        add_to_file(path, key, entry)
+        return f"Added to {path}. Restart {agent} to load it."
+    program, arguments = COMMANDS[agent]
+    executable = shutil.which(program)
+    if not executable:
+        raise ElearnError(f"The '{program}' command was not found. Install {agent} first.")
+
+    def run(args: list[str]) -> subprocess.CompletedProcess:
+        return subprocess.run([executable, *args], stdin=subprocess.DEVNULL, capture_output=True,
+                              text=True, encoding="utf-8", errors="replace", timeout=60)
+
+    try:
+        if agent == "claude-code":  # It refuses to add a name that exists, so allow a rerun.
+            run(["mcp", "remove", "--scope", "user", NAME])
+        result = run([*arguments, server_command()])
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise ElearnError(f"'{program} mcp add' did not finish. Add the server by hand:\n{generic_config()}") from exc
+    if result.returncode != 0:
+        detail = (result.stderr or result.stdout).strip()[-500:]
+        raise ElearnError(f"'{program} mcp add' failed: {detail}\nServer command: {server_command()}")
+    return f"Added to {agent}. Start a new session to load it."

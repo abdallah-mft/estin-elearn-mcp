@@ -72,7 +72,7 @@ class ClientTests(unittest.TestCase):
                 xdg.calls += 1
                 return result
 
-            with patch.dict("os.environ", {"XDG_DATA_HOME": root}), patch(
+            with patch.dict("os.environ", {"XDG_DATA_HOME": root, "XDG_CONFIG_HOME": root + "/config"}), patch(
                     "estin_elearn.handoff.shutil.which", return_value="/usr/bin/xdg-mime"), patch(
                     "estin_elearn.handoff.subprocess.run", side_effect=run):
                 handoff.register_linux_handler()
@@ -101,9 +101,9 @@ class ClientTests(unittest.TestCase):
 
             with patch.object(handoff, "HOME", home), patch.object(handoff, "PENDING", pending), patch(
                     "estin_elearn.client.HOME", home), patch("estin_elearn.client.TOKEN_FILE", home / "auth.json"), patch(
-                    "estin_elearn.handoff.register_windows_handler"), patch("estin_elearn.handoff._post", return_value={"userid": 12}), patch(
+                    "estin_elearn.handoff.register_default_handler"), patch("estin_elearn.handoff._post", return_value={"userid": 12}), patch(
                     "estin_elearn.handoff.webbrowser.open", side_effect=open_browser):
-                handoff.login_default_browser()
+                handoff.login()
                 self.assertEqual(json.loads((home / "auth.json").read_text())["token"], "abc123")
                 self.assertFalse(pending.exists())
 
@@ -123,7 +123,7 @@ class ClientTests(unittest.TestCase):
                     "estin_elearn.handoff.register_default_handler"), patch(
                     "estin_elearn.handoff._post", side_effect=ElearnError("Moodle rejected the request.")) as post, patch(
                     "estin_elearn.handoff.webbrowser.open", side_effect=open_browser), self.assertRaises(ElearnError):
-                handoff.login_default_browser()
+                handoff.login()
             post.assert_called_once_with("core_webservice_get_site_info", token="new123")
             self.assertEqual(json.loads((home / "auth.json").read_text())["token"], "previous")
             self.assertFalse((home / "handoff.json").exists())
@@ -135,7 +135,7 @@ class ClientTests(unittest.TestCase):
                     "estin_elearn.handoff.register_default_handler"), patch(
                     "estin_elearn.handoff.webbrowser.open", return_value=True), patch(
                     "estin_elearn.handoff.select.select", side_effect=KeyboardInterrupt), self.assertRaises(KeyboardInterrupt):
-                handoff.login_default_browser()
+                handoff.login()
             self.assertFalse((home / "handoff.json").exists())
 
     def test_manual_login_accepts_pasted_callback(self):
@@ -160,7 +160,7 @@ class ClientTests(unittest.TestCase):
             home = Path(root)
             fallback = home / "callback.json"
 
-            def launch(passport):
+            def launch(passport, show_link):
                 fallback.write_text(json.dumps({"passport": passport, "url": callback_for(passport, "stored1")}))
                 return BASE + "/admin/tool/mobile/launch.php"
 

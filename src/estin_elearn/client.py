@@ -108,7 +108,7 @@ def _token() -> str:
             raise ValueError()
         return token
     except (OSError, ValueError, KeyError) as exc:
-        raise ElearnError("Not signed in. Run 'estin-elearn login' in your terminal.") from exc
+        raise ElearnError("Not signed in. Agents: call start_login. Terminal: run 'estin-elearn login'.") from exc
 
 
 def _post(function: str, params: dict | None = None, *, token: str | None = None) -> dict | list:
@@ -123,7 +123,7 @@ def _post(function: str, params: dict | None = None, *, token: str | None = None
     if not isinstance(data, (dict, list)):
         raise ElearnError("Moodle returned an unexpected response.")
     if isinstance(data, dict) and data.get("errorcode") == "invalidtoken":
-        raise ElearnError("Your ESTIN login has expired. Run 'estin-elearn login' in a terminal, then retry.")
+        raise ElearnError("Your ESTIN login has expired. Agents: call start_login. Terminal: run 'estin-elearn login'.")
     if isinstance(data, dict) and "exception" in data:
         raise ElearnError("Moodle rejected the request. The ID may be wrong or not accessible to your account.")
     return data
