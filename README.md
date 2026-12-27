@@ -1,6 +1,6 @@
 # ESTIN e-learning for AI agents
 
-Read your own ESTIN Moodle courses and download their files, from a terminal or from any AI agent that runs local MCP servers. It signs in with your `@estin.dz` Google account, like the Moodle phone app. It never sees your password. This is an unofficial student project.
+Read your own ESTIN Moodle courses and download their files, from a terminal or from any AI agent that runs local MCP servers. It signs in with your `@estin.dz` Google account, like the Moodle phone app. It never sees your password. This is a student project, not an official ESTIN service.
 
 **Website and easiest setup: https://estin-elearn.w-meftah.workers.dev**. Copy the message there and paste it to your agent.
 
@@ -106,4 +106,4 @@ GitHub runs the tests, builds the package and publishes it. If a test fails, not
 
 ## License
 
-[MIT](LICENSE), by [Meftah Wassim Abdallah](https://abdallah-mft.github.io/Portfolio/). The bundled fonts use the SIL Open Font License (`site/public/fonts`). The ESTIN logo belongs to the school and is not covered by the license.
+[MIT](LICENSE), by [Meftah Wassim Abdallah](https://abdallah-mft.github.io/Portfolio/). The bundled fonts use the SIL Open Font License (`site/public/fonts`). The ESTIN logo belongs to the school, and the agent and system logos to their owners. The license does not cover them.

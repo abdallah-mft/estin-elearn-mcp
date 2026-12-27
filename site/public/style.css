@@ -44,22 +44,34 @@ pre { margin:0; padding:.9rem 1rem; height:13.5rem; overflow:auto; white-space:p
 .fine { margin-top:.9rem; font-size:1.12rem; line-height:1.3; }
 
 /* drawings: --a is the main ink, --b shows through it, --c is the accent */
-.scene { display:block; width:100%; height:auto; --a:var(--ink); --b:var(--orange); --c:var(--cream); --dog:var(--a); fill:var(--a); overflow:visible; }
+.scene { display:block; width:100%; height:auto; --a:var(--ink); --b:var(--orange); --c:var(--cream); fill:var(--a); overflow:visible; }
 .glass,.cutout { fill:var(--b); }
-.accent,.tag { fill:var(--c); }
-.dog { fill:var(--dog); } .ear,.collar { fill:var(--c); } .dog .cutout { fill:var(--b); }
+.accent { fill:var(--c); }
+.face,.vents { fill:none; stroke:var(--c); stroke-width:8; stroke-linecap:round; stroke-linejoin:round; } .vents { stroke:var(--b); stroke-width:5; }
+.arm { fill:none; stroke:var(--a); stroke-width:9; stroke-linecap:round; stroke-linejoin:round; }
+.lens { fill:var(--b); stroke:var(--c); stroke-width:8; }
 .cable,.lines { fill:none; stroke:var(--a); stroke-width:6; stroke-linecap:round; stroke-linejoin:round; }
 .lines { stroke-width:5; }
 .paper > path { fill:var(--c); stroke:var(--a); stroke-width:4; stroke-linejoin:round; }
 .front { fill:var(--b); stroke:var(--a); stroke-width:6; stroke-linejoin:round; }
 .line .runner { flex:1 1 0; min-width:0; max-width:21rem; margin-left:auto; align-self:flex-end; margin-bottom:calc(-1*var(--gap)); }
-.runner .dog { transition:transform .3s cubic-bezier(.2,.8,.2,1); transform-origin:40% 100%; }
-.copied .runner .dog { transform:translate(14px,-12px) rotate(-5deg); }
+.runner .bot { transition:transform .3s cubic-bezier(.2,.8,.2,1); transform-origin:40% 100%; }
+.copied .runner .bot { transform:translate(14px,-12px) rotate(-5deg); }
 
 .term { background:var(--ink); color:var(--cream); padding:.7rem 1.1rem 1rem; border-radius:6px 9px 5px 10px; max-width:27rem; }
 .term p { font-weight:700; margin-bottom:.4rem; }
 .term pre { height:auto; padding:0; background:none; color:var(--peach); font-size:.95rem; line-height:1.7; }
 .both { font-weight:700; max-width:27rem; }
+
+.plugs { margin-top:clamp(2.5rem,5vw,4rem); }
+.strip { display:flex; align-items:center; margin-top:1rem; }
+.lead-in { flex:none; width:7.5rem; margin-right:-.9rem; fill:var(--ink); --a:var(--ink); }
+.sockets { flex:1; display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:.6rem; padding:.8rem; background:var(--ink); border-radius:9px 14px 8px 15px; }
+.sockets li { display:flex; flex-direction:column; align-items:center; gap:.55rem; padding:1rem .3rem .7rem; background:var(--cream); border-radius:5px 8px 4px 9px; font-weight:700; font-size:1.1rem; line-height:1.1; text-align:center; }
+.logo { width:2.6rem; height:2.6rem; fill:currentColor; }
+.systems,.systems ul { display:flex; flex-wrap:wrap; align-items:center; gap:.6rem 1.6rem; font-weight:700; }
+.systems { margin-top:1.2rem; } .systems li { display:flex; align-items:center; gap:.5rem; } .systems .logo { width:1.7rem; height:1.7rem; }
+.other { margin-left:auto; }
 
 .how { padding-top:clamp(3rem,7vw,5.5rem); }
 .head { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.6rem 2rem; }
@@ -107,6 +119,7 @@ footer :focus-visible { outline-color:var(--ink); }
   .pitch { display:contents; }
   .pitch .lead { order:1; } .free { order:1; margin-top:-.7rem; } .note { order:2; } .term { order:3; max-width:none; } .both { order:3; max-width:none; }
   dl { grid-template-columns:1fr; }
+  .sockets { grid-template-columns:repeat(4,minmax(0,1fr)); } .other { margin-left:0; }
 }
 @media (max-width:680px) {
   .step { grid-column:1/-1; }
@@ -114,6 +127,7 @@ footer :focus-visible { outline-color:var(--ink); }
 @media (max-width:520px) {
   .word { height:auto; width:auto; max-width:100%; max-height:15vw; }
   .line .runner { flex:1 0 100%; max-width:19rem; margin:.4rem 0 calc(-.4*var(--gap)) auto; }
+  .lead-in { display:none; } .sockets { grid-template-columns:repeat(2,minmax(0,1fr)); } .sockets li:last-child { grid-column:1/-1; }
   .cmd { grid-template-columns:minmax(0,1fr); } .cmd .btn { justify-self:start; }
   .talk li { align-self:stretch !important; }
 }

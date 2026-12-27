@@ -2,6 +2,7 @@
 
 The headline letters and drawings are original and live here as plain shapes.
 """
+import re
 from pathlib import Path
 
 # Hand-cut block letters on a 120 px tall grid: (width, outline points, hole).
@@ -37,32 +38,33 @@ def sheet(x, y, w, h, tilt=0, lines=3) -> str:
             f'<g class="lines">{rows}</g></g>')
 
 
-HEAD = ('<path d="M158 34 190 26 207 40 214 53 246 59 249 72 238 82 206 86 190 96 160 88 151 60Z"/>'
-        '<path class="ear" d="M163 33 181 31 187 52 183 82 169 90 156 71 154 48Z"/><circle class="cutout" cx="203" cy="50" r="4.5"/>'
-        '<path class="cutout" d="M216 73 243 70 239 75 217 78Z"/>')
-BODY = '<path d="M50 76 82 66 130 71 164 62 185 84 180 116 160 128 122 118 84 124 54 118 41 98Z"/>'
-COLLAR = '<path class="collar" d="M151 73 163 65 190 93 180 103Z"/><circle class="tag" cx="190" cy="108" r="9"/>'
+# The robot is the tool: its head is a terminal showing ">_", its tail is a plug (MCP).
+HEAD = ('<path d="M92 14 214 9 219 90 95 94Z"/><path class="glass" d="M103 34 206 30 209 80 105 84Z"/>'
+        '<circle class="cutout" cx="106" cy="23" r="4"/><circle class="cutout" cx="119" cy="22" r="4"/><circle class="cutout" cx="132" cy="22" r="4"/>'
+        '<path class="face" d="M131 45l17 12-16 12M164 71l24-1"/>')
+WHEEL = '<circle cx="152" cy="153" r="27"/><circle class="cutout" cx="152" cy="153" r="14"/><path d="M149 141h6v24h-6ZM140 150h24v6h-24Z"/>'
+TORSO = '<path d="M143 90h22v14h-22Z"/><path d="M114 101 192 98 184 141 124 143Z"/><path class="accent" d="M127 112 178 110 176 121 129 123Z"/>'
 
 
-def dog(x: float, y: float, scale: float = 1, pose: str = "run", carry: str = "") -> str:
-    """The fetching dog, 250 x 180, drawn from the side and standing on y."""
-    legs = {
-        "run": '<path d="M158 104 184 110 216 134 236 131 239 142 212 148 174 132 150 126Z"/><path d="M138 112 162 118 176 148 196 158 192 168 168 162 148 138Z"/>'
-               '<path d="M48 90 78 100 66 130 34 146 26 164 15 159 24 136 44 122Z"/><path d="M70 108 96 114 84 142 60 158 56 171 45 168 48 150 64 134Z"/>',
-        "stand": '<path d="M150 108 178 104 174 166 188 169 187 178 157 178Z"/><path d="M130 112 150 114 148 168 158 171 157 178 132 178Z"/>'
-                 '<path d="M44 92 78 104 70 134 74 167 86 170 85 178 57 178 52 140Z"/><path d="M78 108 98 112 92 138 96 168 106 171 105 178 81 178 76 142Z"/>',
+def plug(x, y, turn=0) -> str:
+    return (f'<g transform="translate({x} {y}) rotate({turn})"><path d="M0-12 20-15 27-7 27 8 20 15 0 12Z"/><path d="M26-9h13v5H26ZM26 4h13v5H26Z"/></g>')
+
+
+def robot(x: float, y: float, scale: float = 1, pose: str = "carry", tail: bool = True) -> str:
+    """260 x 180, standing on y. Poses: carry (brings a file), search (magnifier), away (back turned)."""
+    cable = '<path class="cable" d="M118 124C88 122 92 160 64 156"/>' + plug(66, 156, 180) if tail else ""
+    front = {
+        "carry": '<g class="tilt">' + sheet(222, 62, 56, 70, 8) + '<path class="arm" d="M182 112 208 132 232 118"/><path d="M226 106 243 104 243 111 235 113 236 120 246 121 244 128 228 129Z"/></g>',
+        "search": '<path class="arm" d="M182 114 206 134 226 118"/><circle class="lens" cx="244" cy="98" r="22"/><path class="arm" d="M228 114 220 122"/>',
+        "away": "",
     }[pose]
-    tail = '<path class="tail" d="M58 90C36 82 22 62 25 34L38 30C39 52 50 66 68 74Z"/>'
-    head = f'<g>{carry}{HEAD}</g>' if pose == "run" else f'<g transform="rotate(32 165 80) translate(4 6)">{HEAD}</g>'
-    return f'<g transform="translate({x} {y - 178 * scale:.1f}) scale({scale})"><g class="dog {pose}">{tail}{legs}{BODY}{COLLAR}{head}</g></g>'
-
-
-def dog_behind(x: float, y: float, scale: float = 1) -> str:
-    """The same dog sitting with its back to us: it does not look."""
-    return (f'<g transform="translate({x} {y - 172 * scale:.1f}) scale({scale})"><g class="dog"><path d="M92 160C120 172 150 166 158 144L170 150C162 180 122 186 88 172Z"/>'
-            '<path d="M42 74 88 73 104 112 112 150 100 171 32 172 18 152 26 112Z"/><path d="M38 24 64 17 92 23 99 52 90 79 65 85 40 80 31 52Z"/>'
-            '<path class="ear" d="M40 24 27 33 18 62 27 76 38 66 45 42ZM90 23 103 32 112 61 103 75 92 65 85 41Z"/>'
-            '<path class="collar" d="M39 76 91 75 93 87 37 88Z"/></g></g>')
+    head = HEAD
+    if pose == "away":
+        head = ('<path d="M92 14 214 9 219 90 95 94Z"/><path class="vents" d="M124 36 184 34M125 50 185 48M125 64 186 62"/>')
+    if pose == "search":
+        head = f'<g transform="rotate(9 154 90)">{HEAD}</g>'
+    torso = TORSO if pose != "away" else TORSO.split('<path class="accent"')[0] + '<path class="arm" d="M118 112 100 134M188 110 206 132"/>'
+    return f'<g transform="translate({x} {y - 180 * scale:.1f}) scale({scale})"><g class="bot">{cable}{WHEEL}{torso}{head}{front}</g></g>'
 
 
 def window(x, y, w, h, body="") -> str:
@@ -76,11 +78,6 @@ def folder(x, y, w, h) -> str:
             f'<path class="front" d="M{x - 5} {y + 31} {x + w + 6} {y + 28} {x + w} {y + h + 1} {x + 1} {y + h + 2}Z"/>')
 
 
-def paw(x, y, turn=80) -> str:
-    return (f'<g class="paw" transform="translate({x} {y}) rotate({turn}) scale(.8)"><path d="M-9 4 0-5 9 4 7 12-7 12Z"/>'
-            '<circle cx="-11" cy="-5" r="4"/><circle cx="-4" cy="-13" r="4"/><circle cx="4" cy="-13" r="4"/><circle cx="11" cy="-5" r="4"/></g>')
-
-
 def scene(w: int, h: int, body: str, extra: str = "") -> str:
     return f'<svg class="scene{extra}" viewBox="0 0 {w} {h}" aria-hidden="true">{body}</svg>'
 
@@ -90,16 +87,17 @@ def ground(w: int, y: int) -> str:
 
 
 PROMPT_MARK = '<path class="cable" d="M{x} {y}l13 11-13 11"/>'
-runner = scene(420, 196, dog(118, 190, 1.02, carry=sheet(222, 38, 58, 72, 9)) + paw(98, 184) + paw(58, 176) + paw(20, 186), " runner")
+SPEED = '<path class="cable" d="M8 {a}h44M26 {b}h34M2 {c}h40"/>'
+runner = scene(420, 196, SPEED.format(a=96, b=122, c=148) + robot(100, 191, 1.02), " runner")
 rooms = {
     "paste": scene(480, 210, window(20, 18, 236, 172, PROMPT_MARK.format(x=46, y=66) +
         '<path class="lines" d="M76 78h140M46 108h176M46 126h150M46 144h170"/><path class="accent" d="M46 158h13v15h-13Z"/>')
         + '<path class="cable" d="M258 128c34 0 26-46 62-46h18"/><path d="M336 60 366 57 376 70 377 95 366 107 336 105Z"/><path d="M375 68h20v9h-20ZM375 88h20v9h-20Z"/>'
         '<path class="accent" d="M410 44 460 41 463 122 412 124Z"/><path d="M420 67h16v11h-16ZM420 87h16v11h-16Z"/>'),
-    "sign": scene(400, 220, dog_behind(18, 212, 1) + window(168, 26, 212, 150,
-        '<path class="cable" d="M253 106V95a20 20 0 0 1 40 0v11"/><path class="accent" d="M238 104 308 102 310 148 240 150Z"/><path d="M269 117h10l4 21h-18Z"/>') + ground(400, 214)),
-    "ask": scene(400, 220, dog(6, 212, .98, "stand") + folder(262, 150, 118, 60) + folder(272, 94, 104, 54) + folder(266, 40, 110, 52) + ground(400, 215)),
-    "land": scene(620, 220, paw(34, 196) + paw(82, 184) + paw(130, 196) + dog(150, 212, 1.02, carry=sheet(222, 38, 58, 72, 9))
+    "sign": scene(400, 220, robot(-24, 213, .98, "away") + window(206, 26, 186, 150,
+        '<path class="cable" d="M279 106V95a20 20 0 0 1 40 0v11"/><path class="accent" d="M264 104 334 102 336 148 266 150Z"/><path d="M295 117h10l4 21h-18Z"/>') + ground(400, 214)),
+    "ask": scene(400, 220, robot(-46, 214, 1.06, "search", tail=False) + folder(262, 150, 118, 60) + folder(272, 94, 104, 54) + folder(266, 40, 110, 52) + ground(400, 215)),
+    "land": scene(620, 220, SPEED.format(a=108, b=136, c=164) + robot(110, 213, 1.05)
         + sheet(470, 40, 54, 80, -8) + sheet(522, 34, 54, 84, 7) + folder(446, 92, 158, 116) + ground(620, 215)),
 }
 
@@ -124,6 +122,23 @@ Do these steps in order. If one fails, show me the error and help me fix it.
    Show me my courses, then tell me to restart you.
 
 Never ask for my password. Never open or print the file .estin-elearn/auth.json, and never ask me to paste a sign-in link into this chat."""
+
+
+def logo(name: str) -> str:
+    """Inline a logo in the current text colour."""
+    svg = (Path(__file__).parent / "logos" / f"{name}.svg").read_text(encoding="utf-8")
+    box = re.search(r'viewBox="([^"]+)"', svg)[1]
+    shapes = "".join(re.sub(r' fill="[^"]*"', "", tag) for tag in re.findall(r"<path[^>]*>", svg)).replace("/>", ">").replace(">", "/>")
+    return f'<svg class="logo" viewBox="{box}" fill-rule="evenodd" aria-hidden="true">{shapes}</svg>'
+
+
+def logos(items: list) -> str:
+    return "".join(f"<li>{logo(name)}<span>{label}</span></li>" for name, label in items)
+
+
+AGENTS = logos([("claudecode", "Claude Code"), ("claude", "Claude Desktop"), ("codex", "Codex"), ("cursor", "Cursor"),
+                ("geminicli", "Gemini CLI"), ("opencode", "OpenCode"), ("vscode", "VS Code")])
+SYSTEMS = logos([("windows", "Windows"), ("apple", "macOS"), ("linux", "Linux")])
 
 
 def command(label: str, text: str, ident: str) -> str:
@@ -163,9 +178,14 @@ HTML = f"""<!doctype html>
         <button class="btn main" type="button" data-copy="prompt">Copy the message</button>
         <p class="status" role="status"></p>
         <pre id="prompt" tabindex="0" aria-label="Message for your agent">{PROMPT.replace("&", "&amp;").replace("<", "&lt;")}</pre>
-        <p class="fine">For agents on your computer: Claude Code, Codex, Cursor, OpenCode, Gemini CLI, VS Code. The claude.ai and ChatGPT websites cannot do it.</p>
+        <p class="fine">Use an agent on your computer. The claude.ai and ChatGPT websites cannot do it.</p>
       </section>
     </div>
+    <section class="plugs" aria-labelledby="plugs">
+      <h2 id="plugs">Plugs into your agent</h2>
+      <div class="strip"><svg class="lead-in" viewBox="0 0 120 120" aria-hidden="true"><path class="cable" d="M4 104C44 108 22 60 62 60"/>{plug(62, 60)}</svg><ul class="sockets">{AGENTS}</ul></div>
+      <div class="systems"><p>Runs on</p><ul>{SYSTEMS}</ul><p class="other">Another MCP agent? <a href="#hand">Add it by hand.</a></p></div>
+    </section>
   </div>
 </header>
 <main>
@@ -174,7 +194,7 @@ HTML = f"""<!doctype html>
     <ol class="steps">
       <li class="step cut paste"><h3>1. You paste it</h3><p>Your agent installs the tool.</p>{rooms["paste"]}</li>
       <li class="step cut sign"><h3>2. You sign in</h3><p>With Google, in your browser. The agent never sees your password.</p>{rooms["sign"]}</li>
-      <li class="step cut ask"><h3>3. You ask</h3><p>It sniffs out the right course.</p>{rooms["ask"]}</li>
+      <li class="step cut ask"><h3>3. You ask</h3><p>It searches your courses for the right files.</p>{rooms["ask"]}</li>
       <li class="step cut land"><h3>4. Files land in Downloads</h3><p>One folder per course: PDF, slides, videos, everything.</p>{rooms["land"]}</li>
     </ol>
   </section>
@@ -211,11 +231,11 @@ HTML = f"""<!doctype html>
     </dl>
   </section>
 </main>
-<footer><div class="wrap"><p>Made by <a href="{PORTFOLIO}">Meftah Wassim Abdallah</a>, a student.<br>Not an official ESTIN service. The ESTIN logo belongs to the school.</p><ul><li><a href="{PORTFOLIO}">Portfolio</a></li><li><a href="{REPO}">GitHub</a></li><li><a href="{REPO}/issues">Report a problem</a></li><li><a href="{REPO}/blob/main/LICENSE">MIT License</a></li></ul></div></footer>
+<footer><div class="wrap"><p>Made by <a href="{PORTFOLIO}">Meftah Wassim Abdallah</a>, a student at ESTIN.</p><ul><li><a href="{PORTFOLIO}">Portfolio</a></li><li><a href="{REPO}">GitHub</a></li><li><a href="{REPO}/issues">Report a problem</a></li><li><a href="{REPO}/blob/main/LICENSE">MIT License</a></li></ul></div></footer>
 </body>
 </html>
 """
 public = Path(__file__).parent / "public"
 (public / "index.html").write_text(HTML, encoding="utf-8", newline="\n")
-(public / "icon.svg").write_text('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><path d="M2 4 61 2 62 61 3 62Z" fill="#F24C00"/><g transform="translate(-86 -5) scale(.62)" fill="#2B0F04">' + HEAD.replace('class="ear"', 'fill="#FFF4E4"').replace('class="cutout"', 'fill="#FFF4E4"') + '</g></svg>\n', encoding="utf-8", newline="\n")
+(public / "icon.svg").write_text('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><path d="M3 6 60 3 62 60 4 62Z" fill="#2B0F04"/><path d="M10 20 54 18 55 53 11 55Z" fill="#F24C00"/><path d="M19 28l11 9-10 9M35 47h12" fill="none" stroke="#FFF4E4" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>\n', encoding="utf-8", newline="\n")
 (public / "404.html").write_text('<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Page not found</title><link rel="stylesheet" href="/style.css"><body class="lost"><div class="wrap"><h1>This page does not exist.</h1><p><a href="/">Go to the setup page</a></p></div></body></html>\n', encoding="utf-8", newline="\n")
