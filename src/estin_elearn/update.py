@@ -58,12 +58,13 @@ def _check_not_in_use(package: str) -> None:
     """
     if sys.platform != "win32":
         return
+    module = package.replace("-", "_")
     for program in Path(sysconfig.get_path("scripts")).glob("estin-*.exe"):
         try:
             program.open("r+b").close()
         except OSError as exc:
             raise ElearnError(f"{program.name} is in use, so Windows cannot replace it. Nothing was changed. "
-                              f'Close your agents, then run in a terminal: "{sys.executable}" -m {package.replace('-', '_')}.cli update') from exc
+                              f'Close your agents, then run in a terminal: "{sys.executable}" -m {module}.cli update') from exc
 
 
 def update(package: str = "estin-elearn") -> str:
