@@ -2,6 +2,9 @@
 // Uses byId() from copy.js. The numbers are [start, length] of each sound in demo.mp3.
 const CLIPS = {"click": [0, 0.13], "pop": [0.3, 0.14], "paper": [0.6, 0.18], "key": [0.9, 0.064], "tick": [1.1, 0.25], "success": [1.5, 0.665], "servo": [2.3, 0.29], "whoosh_s": [2.7, 0.45], "unlock": [3.3, 0.27], "toss": [3.7, 0.33], "land": [4.2, 0.19], "roll": [4.5, 1.03], "thump": [5.7, 0.33]};
 
+// Every pause and movement is divided by this. The matching CSS times are in style.css.
+const SPEED = 1.43;
+
 const demo = byId("demo");
 const find = (selector) => demo.querySelector(selector);
 const stage = find(".stage");
@@ -52,7 +55,7 @@ new IntersectionObserver(([entry]) => { inView = entry.isIntersecting; }, { thre
 
 function clock(mine) {
   return async (ms) => {
-    let left = ms;
+    let left = ms / SPEED;
     do {
       const start = performance.now();
       await new Promise((resolve) => setTimeout(resolve, Math.min(Math.max(left, 0), 60)));
@@ -63,7 +66,7 @@ function clock(mine) {
 }
 
 const on = (selector, value = true) => demo.querySelectorAll(selector).forEach((element) => element.classList.toggle("on", value));
-const move = (element, frames, options) => (calm.matches ? null : element.animate(frames, options));
+const move = (element, frames, options) => (calm.matches ? null : element.animate(frames, { ...options, duration: options.duration / SPEED }));
 const tell = (text) => { find(".say").textContent = text; };
 const hop = () => move(find(".bot-box"), [{ transform: "none" }, { transform: "translateY(-14%)" }, { transform: "none" }], { duration: 340, easing: "ease-out" });
 function robot(away) {
@@ -143,7 +146,7 @@ async function throwFiles(wait) {
       { transform: `translate(${x * 0.45}px,${y < -200 ? y * 0.75 : Math.min(y, 0) - 110}px) scale(.95) rotate(-12deg)`, easing: "ease-in" },
       { transform: getComputedStyle(file).transform },
     ], { duration: 620 });
-    setTimeout(() => { if (file.isConnected) play("land"); }, 600);
+    setTimeout(() => { if (file.isConnected) play("land"); }, 600 / SPEED);
     await wait(300);
   }
   await wait(600);
