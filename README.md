@@ -5,14 +5,14 @@ Read your own ESTIN Moodle courses and download their files, from a terminal or 
 ## Install
 
 1. Install [uv](https://docs.astral.sh/uv/getting-started/installation/). It brings its own Python, so nothing else is needed.
-2. In a terminal, from this repository:
+2. In a terminal:
 
    ```sh
-   uv tool install .
+   uv tool install "estin-elearn @ https://github.com/abdallah-mft/estin-elearn-mcp/archive/refs/heads/main.zip"
    estin-elearn login
    ```
 
-If `estin-elearn` is not found afterwards, run `uv tool update-shell` and open a new terminal. With Python 3.10+, `pipx install .` or `python -m pip install .` also works.
+If `estin-elearn` is not found afterwards, run `uv tool update-shell` and open a new terminal. To update later, run the install command again with `--reinstall`.
 
 ## Add it to your agent
 
