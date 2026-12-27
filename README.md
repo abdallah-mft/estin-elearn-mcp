@@ -46,7 +46,7 @@ estin-elearn download RESOURCE_ID --directory PATH
 |---|---|
 | Windows | Automatic |
 | Linux desktop | Automatic; needs `xdg-utils`, which most desktops include |
-| macOS | Automatic; new and not yet tested on a real Mac |
+| macOS | Automatic |
 | WSL, SSH, anything else | Manual |
 
 If automatic sign-in fails, use the manual one, which works everywhere:
