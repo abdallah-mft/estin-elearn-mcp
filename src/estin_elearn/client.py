@@ -236,16 +236,24 @@ class ElearnClient:
                 if module.get("modname") in FILE_MODULES and module.get("uservisible", True)
                 for file in (module.get("contents") or []) if file.get("type") == "file"]
 
-    def download(self, identifier: int, directory: Path) -> list[Path]:
-        """Download every file of one resource or folder activity."""
+    def download(self, identifier: int, directory: Path, only: str | None = None) -> list[Path]:
+        """Download the files of one resource, folder or assignment, or only the named one."""
         identifier = resource_id(identifier)
         info = _post("core_course_get_course_module", {"cmid": identifier})
-        course = info.get("cm", {}).get("course") if isinstance(info, dict) else None
+        module = info.get("cm", {}) if isinstance(info, dict) else {}
+        course = module.get("course")
         # Only the student's enrolled courses; do not follow other course IDs.
         names = {c["id"]: c["name"] for c in self.courses()}
         if course not in names:
             raise ElearnError("This resource is not in one of your courses.")
-        files = [file for module, file in self._files(course) if module == identifier]
+        if module.get("modname") == "assign":  # Files the teacher attached to the instructions.
+            data = _post("mod_assign_get_assignments", {"courseids[0]": course})
+            files = [file for c in data.get("courses", []) for a in c.get("assignments", [])
+                     if a.get("cmid") == identifier for file in a.get("introattachments", [])]
+        else:
+            files = [file for activity, file in self._files(course) if activity == identifier]
+        if only is not None:
+            files = [file for file in files if file.get("filename") == only][:1]
         if not files:
             raise ElearnError("No downloadable files in this resource. Check its ID with 'resources'.")
         directory = self._course_directory(directory, names[course])

@@ -105,7 +105,7 @@ rooms = {
 PACKAGE = "https://github.com/abdallah-mft/estin-elearn-mcp/releases/latest/download/estin-elearn.tar.gz"
 REPO = "https://github.com/abdallah-mft/estin-elearn-mcp"
 PORTFOLIO = "https://abdallah-mft.github.io/Portfolio/"
-PROMPT = f"""Set up "estin-elearn" on this computer. It lets you list my ESTIN Moodle courses and download their files. Source code: {REPO}
+PROMPT = f"""Set up "estin-elearn" on this computer. It lets you read my ESTIN Moodle courses, files, assignments and deadlines, and download files. It is read-only. Source code: {REPO}
 
 Do these steps in order. If one fails, show me the error and help me fix it.
 
@@ -182,7 +182,7 @@ HTML = f"""<!doctype html>
         <p class="free">Free and open source. <a href="{REPO}">See the code on GitHub</a></p>
         <div class="term"><p>In your terminal</p><pre>&gt; estin-elearn courses
 &gt; estin-elearn search cloud chapter
-&gt; estin-elearn download 480 --course</pre></div>
+&gt; estin-elearn deadlines</pre></div>
         <p class="both">A command line tool for you. An MCP server for your agent.</p>
       </div>
       <section class="note cut" aria-labelledby="message-title">
@@ -206,7 +206,7 @@ HTML = f"""<!doctype html>
     <ol class="steps">
       <li class="step cut paste"><h3>1. You paste it</h3><p>Your agent installs the tool.</p>{rooms["paste"]}</li>
       <li class="step cut sign"><h3>2. You sign in</h3><p>With Google, in your browser. The agent never sees your password.</p>{rooms["sign"]}</li>
-      <li class="step cut ask"><h3>3. You ask</h3><p>It searches your courses for the right files.</p>{rooms["ask"]}</li>
+      <li class="step cut ask"><h3>3. You ask</h3><p>It searches your files, assignments and deadlines.</p>{rooms["ask"]}</li>
       <li class="step cut land"><h3>4. Files land in Downloads</h3><p>One folder per course: PDF, slides, videos, everything.</p>{rooms["land"]}</li>
     </ol>
   </section>

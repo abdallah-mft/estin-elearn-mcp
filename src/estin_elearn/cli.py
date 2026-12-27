@@ -6,6 +6,7 @@ import sys
 from importlib.metadata import version
 from pathlib import Path
 
+from . import content
 from .browser import open_page
 from .client import ElearnClient, ElearnError, course_url
 from .setup_agents import AGENTS, generic_config, setup as setup_agent
@@ -22,6 +23,8 @@ def show(rows: list[dict], columns: list[str], as_json: bool) -> None:
     table = [[column.upper() for column in columns]]
     for row in rows:
         cells = {**row, "files": ", ".join(f["name"] for f in row.get("files", []))}
+        cells = {key: {None: "-", True: "yes", False: "no"}.get(value, value) if value is None or isinstance(value, bool) else value
+                 for key, value in cells.items()}
         table.append([" ".join(str(cells[column]).split()) for column in columns])
     widths = [min(48, max(len(line[i]) for line in table)) for i in range(len(columns))]
     for line in table:
@@ -46,11 +49,26 @@ def main() -> None:
     resources.add_argument("course_id", type=int)
     search = commands.add_parser("search", help="Find files in all your courses")
     search.add_argument("words", nargs="+")
-    for command in (courses, resources, search):
+    page = commands.add_parser("page", help="Read a course page: notes, links and activities")
+    page.add_argument("course_id", type=int)
+    read = commands.add_parser("read", help="Read a file, page or assignment as text")
+    read.add_argument("id", type=int)
+    read.add_argument("--file", help="which file, when there are several")
+    read.add_argument("--from-page", type=int, default=1)
+    read.add_argument("--directory", type=Path, default=Path("downloads"))
+    assignments = commands.add_parser("assignments", help="List assignments and whether you submitted them")
+    assignments.add_argument("course_id", type=int, nargs="?")
+    assignments.add_argument("--all", action="store_true", help="include past ones")
+    deadlines = commands.add_parser("deadlines", help="List what is due next")
+    announcements = commands.add_parser("announcements", help="List the latest announcements")
+    announcements.add_argument("course_id", type=int, nargs="?")
+    grades = commands.add_parser("grades", help="List your grades")
+    grades.add_argument("course_id", type=int, nargs="?")
+    for command in (courses, resources, search, page, read, assignments, deadlines, announcements, grades):
         command.add_argument("--json", action="store_true", help="print JSON (the default when piped)")
-    page = commands.add_parser("open", help="Open a course page in your browser")
-    page.add_argument("id", type=int, help="course ID, or resource ID with --resource")
-    page.add_argument("--resource", action="store_true", help="the ID is a resource")
+    opener = commands.add_parser("open", help="Open a course page in your browser")
+    opener.add_argument("id", type=int, help="course ID, or resource ID with --resource")
+    opener.add_argument("--resource", action="store_true", help="the ID is a resource")
     download = commands.add_parser("download", help="Download a resource, a folder or a whole course")
     download.add_argument("id", type=int, help="resource ID, or course ID with --course")
     download.add_argument("--course", action="store_true", help="the ID is a course: download all its files")
@@ -81,6 +99,33 @@ def main() -> None:
             print(f"Signed in. {len(ElearnClient().courses())} courses.")
         elif args.command == "search":
             show(ElearnClient().search(" ".join(args.words)), ["id", "course", "name", "files"], args.json)
+        elif args.command == "page":
+            sections = content.course_page(args.course_id)
+            if args.json or not sys.stdout.isatty():
+                print(json.dumps(sections, indent=2, ensure_ascii=False))
+            else:
+                for section in sections:
+                    print(f"\n== {section['section']}\n{section['text']}".rstrip())
+                    for item in section["items"]:
+                        print(f"{item['id']}  [{item['type']}] {item['name']}" + (f"  {item['link']}" if item["link"] else ""))
+        elif args.command == "read":
+            item = content.read(args.id, args.directory, args.file, args.from_page)
+            if args.json or not sys.stdout.isatty():
+                print(json.dumps(item, indent=2, ensure_ascii=False))
+            else:
+                print(f"{item['name']}\n\n{item['text']}")
+                if item["files"] and "file" not in item:
+                    print("Files: " + ", ".join(item["files"]))
+                if item.get("next_page"):
+                    print(f"\nContinue with --from-page {item['next_page']}")
+        elif args.command == "assignments":
+            show(content.assignments(args.course_id, args.all), ["id", "due", "submitted", "course", "name"], args.json)
+        elif args.command == "deadlines":
+            show(content.deadlines(), ["due", "course", "type", "name"], args.json)
+        elif args.command == "announcements":
+            show(content.announcements(args.course_id), ["date", "course", "title", "author"], args.json)
+        elif args.command == "grades":
+            show(content.grades(args.course_id), ["course", "item", "grade"], args.json)
         elif args.command == "open":
             url = ElearnClient().resource_url(args.id) if args.resource else course_url(args.id)
             open_page(url)
