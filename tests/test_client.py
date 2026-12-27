@@ -217,7 +217,8 @@ class ClientTests(unittest.TestCase):
     def test_list_and_download(self):
         with patch("estin_elearn.client._post", side_effect=moodle):
             client = ElearnClient()
-            self.assertEqual(client.courses(), [{"id": 480, "name": "Cloud Computing"}])
+            self.assertEqual(client.courses(), [{"id": 480, "name": "Cloud Computing",
+                                                  "url": "https://elearn.estin.dz/course/view.php?id=480"}])
             self.assertEqual(client.resources(480)[0]["files"], [{"name": "Chapter 1.pdf", "size": None}])
             with patch("estin_elearn.client._token", return_value="abc123"), patch(
                     "estin_elearn.client.build_opener", return_value=FakeOpener(b"%PDF-1.7\nexample")):
@@ -291,6 +292,30 @@ class ClientTests(unittest.TestCase):
         with patch("estin_elearn.client.build_opener", return_value=Opener()), self.assertRaisesRegex(
                 ElearnError, "estin-elearn login"):
             _post("core_webservice_get_site_info", token="abc123")
+
+    def test_search_ignores_case_and_accents(self):
+        with patch("estin_elearn.client._post", side_effect=moodle):
+            client = ElearnClient()
+            [found] = client.search("CLOUD châpter")
+            self.assertEqual((found["id"], found["course"]), (23, "Cloud Computing"))
+            self.assertEqual(found["url"], "https://elearn.estin.dz/mod/resource/view.php?id=23")
+            self.assertEqual(client.search("cloud missing"), [])
+
+    def test_course_download_continues_after_a_bad_file(self):
+        def two(function, params=None):
+            data = moodle(function, params)
+            if function == "core_course_get_contents":
+                data[0]["modules"][0]["contents"].insert(0, {"type": "file", "filename": "bad.pdf",
+                                                             "fileurl": "https://example.test/x"})
+            return data
+        with patch("estin_elearn.client._post", side_effect=two), patch(
+                "estin_elearn.client._token", return_value="abc123"), patch(
+                "estin_elearn.client.build_opener", return_value=FakeOpener(b"%PDF-1.7")), TemporaryDirectory() as root:
+            paths, errors = ElearnClient().download_course(480, Path(root))
+            self.assertEqual([p.name for p in paths], ["Chapter 1.pdf"])
+            self.assertEqual(len(errors), 1)
+            with self.assertRaises(ElearnError):
+                ElearnClient().download_course(999, Path(root))
 
     def test_course_not_enrolled_rejected(self):
         def other(function, params=None):

@@ -8,6 +8,8 @@ import json
 import os
 import re
 import tempfile
+import unicodedata
+from concurrent.futures import ThreadPoolExecutor
 from http.client import HTTPException
 from pathlib import Path
 from urllib.error import HTTPError, URLError
@@ -147,6 +149,15 @@ def _place(partial: Path, destination: Path) -> bool:
         return True
 
 
+def course_url(identifier: int) -> str:
+    return f"{BASE}/course/view.php?id={course_id(identifier)}"
+
+
+def _plain(text: str) -> str:
+    """Lower case without accents, so 'reseaux' finds 'Réseaux'."""
+    return "".join(c for c in unicodedata.normalize("NFKD", text.lower()) if not unicodedata.combining(c))
+
+
 class ElearnClient:
     def courses(self) -> list[dict]:
         info = _post("core_webservice_get_site_info")
@@ -155,7 +166,7 @@ class ElearnClient:
         data = _post("core_enrol_get_users_courses", {"userid": info["userid"]})
         if not isinstance(data, list):
             raise ElearnError("Moodle did not return a course list.")
-        return [{"id": c["id"], "name": c["fullname"]} for c in data if isinstance(c, dict) and "id" in c and "fullname" in c]
+        return [{"id": c["id"], "name": c["fullname"], "url": course_url(c["id"])} for c in data if isinstance(c, dict) and "id" in c and "fullname" in c]
 
     def resources(self, identifier: int) -> list[dict]:
         sections = _post("core_course_get_contents", {"courseid": course_id(identifier)})
@@ -168,9 +179,62 @@ class ElearnClient:
                     continue
                 files = [f for f in (module.get("contents") or []) if f.get("type") == "file"]
                 result.append({"id": module["id"], "name": module["name"], "section": section.get("name", ""),
+                               "url": f"{BASE}/mod/{module['modname']}/view.php?id={module['id']}",
                                "files": [{"name": f["filename"], "size": f.get("filesize")}
                                          for f in files]})
         return result
+
+    def search(self, query: str) -> list[dict]:
+        """Find resources in every enrolled course whose names contain all the words."""
+        words = _plain(query).split()
+        if not words:
+            raise ElearnError("Give at least one word to search for.")
+        courses = self.courses()
+        # A few at a time: quick for the student, gentle on the school's server.
+        with ThreadPoolExecutor(4) as pool:
+            contents = list(pool.map(lambda course: self.resources(course["id"]), courses))
+        found = []
+        for course, resources in zip(courses, contents):
+            for item in resources:
+                text = _plain(" ".join([course["name"], item["section"], item["name"], *(f["name"] for f in item["files"])]))
+                if all(word in text for word in words):
+                    found.append({"course": course["name"], **item})
+        return found
+
+    def resource_url(self, identifier: int) -> str:
+        info = _post("core_course_get_course_module", {"cmid": resource_id(identifier)})
+        kind = info.get("cm", {}).get("modname") if isinstance(info, dict) else None
+        if not isinstance(kind, str) or not re.fullmatch(r"[a-z0-9_]+", kind):
+            raise ElearnError("Moodle did not return this resource.")
+        return f"{BASE}/mod/{kind}/view.php?id={identifier}"
+
+    def download_course(self, identifier: int, directory: Path) -> tuple[list[Path], list[str]]:
+        """Download every file of a course. One bad file does not stop the others."""
+        identifier = course_id(identifier)
+        names = {c["id"]: c["name"] for c in self.courses()}
+        if identifier not in names:
+            raise ElearnError("This is not one of your courses. Check its ID with 'courses'.")
+        directory = self._course_directory(directory, names[identifier])
+        paths, errors = [], []
+        for module, file in self._files(identifier):
+            try:
+                paths.append(self._download_file(file, directory, module))
+            except ElearnError as exc:
+                errors.append(f"{file.get('filename', 'file')}: {exc}")
+        return paths, errors
+
+    @staticmethod
+    def _course_directory(directory: Path, name: str) -> Path:
+        return directory.expanduser().resolve() / safe_filename(name)[:60].strip(" .")
+
+    @staticmethod
+    def _files(course: int) -> list[tuple[int, dict]]:
+        """(activity ID, file) for every visible file of a course."""
+        return [(module["id"], file)
+                for section in _post("core_course_get_contents", {"courseid": course})
+                for module in section.get("modules", [])
+                if module.get("modname") in FILE_MODULES and module.get("uservisible", True)
+                for file in (module.get("contents") or []) if file.get("type") == "file"]
 
     def download(self, identifier: int, directory: Path) -> list[Path]:
         """Download every file of one resource or folder activity."""
@@ -181,15 +245,10 @@ class ElearnClient:
         names = {c["id"]: c["name"] for c in self.courses()}
         if course not in names:
             raise ElearnError("This resource is not in one of your courses.")
-        files = []
-        for section in _post("core_course_get_contents", {"courseid": course}):
-            for module in section.get("modules", []):
-                if (module.get("id") == identifier and module.get("modname") in FILE_MODULES
-                        and module.get("uservisible", True)):
-                    files += [f for f in (module.get("contents") or []) if f.get("type") == "file"]
+        files = [file for module, file in self._files(course) if module == identifier]
         if not files:
             raise ElearnError("No downloadable files in this resource. Check its ID with 'resources'.")
-        directory = directory.expanduser().resolve() / safe_filename(names[course])[:60].strip(" .")
+        directory = self._course_directory(directory, names[course])
         return [self._download_file(file, directory, identifier) for file in files]
 
     def _download_file(self, file: dict, directory: Path, identifier: int) -> Path:

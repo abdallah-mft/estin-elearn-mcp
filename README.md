@@ -28,15 +28,21 @@ For any other agent, run `estin-elearn setup` alone. It prints the standard `mcp
 
 The **claude.ai and ChatGPT websites are not supported.** They only connect to servers on the public internet, while this one runs on your computer so that your Moodle token stays there. Use a desktop or terminal agent, or upload downloaded files to the chat.
 
-Tools: `start_login`, `list_courses`, `list_resources(course_id)` and `download_files(resource_id)`, which saves to `Downloads/estin-elearn/COURSE`. Several agents can use it at once.
+Tools: `start_login`, `list_courses`, `list_resources`, `search_files`, `download_files`, `download_course` and `open_in_browser`. Downloads go to `Downloads/estin-elearn/COURSE`. Several agents can use it at once.
 
 ## Use it from a terminal
 
 ```sh
 estin-elearn courses
 estin-elearn resources COURSE_ID
-estin-elearn download RESOURCE_ID --directory PATH
+estin-elearn search cloud chapter 2
+estin-elearn download RESOURCE_ID
+estin-elearn download COURSE_ID --course
+estin-elearn open COURSE_ID
+estin-elearn status
 ```
+
+Lists are tables in a terminal and JSON when piped or with `--json`. Files go to `downloads/`, or to `--directory PATH`.
 
 `RESOURCE_ID` comes from `resources`; it is not the course ID. All file types and whole folders work. A file already present with the same size is skipped, and different files with the same name are both kept.
 
@@ -47,7 +53,7 @@ estin-elearn download RESOURCE_ID --directory PATH
 | System | Sign-in |
 |---|---|
 | Windows | Automatic |
-| Linux desktop | Automatic; needs `xdg-utils`, which most desktops include |
+| Linux desktop | Automatic; needs `xdg-utils`, which most desktops include. Tested on Arch, Debian, Ubuntu, Fedora, openSUSE and Alpine |
 | macOS | Automatic |
 | WSL, SSH, anything else | Manual |
 

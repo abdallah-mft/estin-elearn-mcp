@@ -29,3 +29,13 @@ jobs:
       # xdg-open ignores app links when there is no display.
       - if: runner.os == 'Linux'
         run: xvfb-run python tests/check_handler.py
+  linux:
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ["archlinux:latest", "debian:stable", "ubuntu:24.04", "fedora:latest", "opensuse/tumbleweed", "alpine:latest"]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker run --rm -v "$PWD:/src" -w /src "${{ matrix.image }}" sh tests/distro.sh
