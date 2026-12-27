@@ -167,25 +167,25 @@ def row(ident: str, text: str, result: str) -> str:
 
 BAR = '<div class="bar"><i></i><i></i><i></i>{}</div>'
 FOLD = '<svg class="scene {}" viewBox="-10 -4 260 190" aria-hidden="true">{}</svg>'
-# The hands-on demo. demo.js shows it and hides the plain steps, which stay for browsers without JavaScript.
-DEMO = f"""<div id="demo" class="demo" role="group" aria-label="Try the setup" hidden>
+# The animated demo. demo.js shows it and hides the plain steps from view; screen readers and browsers without JavaScript keep them.
+DEMO = f"""<div id="demo" class="demo" role="group" aria-label="Animated demo" hidden>
       <div class="demo-top">
         <ol class="steps-nav"><li><button type="button">1. Copy</button></li><li><button type="button">2. Paste</button></li><li><button type="button">3. Sign in</button></li><li><button type="button">4. Ask</button></li></ol>
-        <button class="sound" type="button" aria-pressed="true"><svg viewBox="0 0 34 30" aria-hidden="true"><path d="M1 10 8 9 17 2 18 28 8 21 1 21Z"/><path class="waves" d="M23 10q4 5 0 10M27 5q8 10 0 20"/><path class="mute" d="M23 10l9 10M32 10l-9 10"/></svg><span>Sound on</span></button>
+        <div class="controls"><button class="pause" type="button"><svg viewBox="0 0 30 30" aria-hidden="true"><path class="bars-icon" d="M6 4 13 3 13 27 6 26ZM18 3 25 4 24 27 18 26Z"/><path class="play-icon" d="M6 3 27 15 7 27Z"/></svg><span>Pause</span></button><button class="sound" type="button" aria-pressed="false"><svg viewBox="0 0 34 30" aria-hidden="true"><path d="M1 10 8 9 17 2 18 28 8 21 1 21Z"/><path class="waves" d="M23 10q4 5 0 10M27 5q8 10 0 20"/><path class="mute" d="M23 10l9 10M32 10l-9 10"/></svg><span>Sound off</span></button></div>
       </div>
-      <div class="stage cut" data-tone="cream">
-        <div class="side"><p class="say" role="status"></p><div class="bot-box">{scene(262, 182, robot(-30, 180, 1), " front-view")}{scene(262, 182, robot(-30, 180, 1, "away"), " back-view")}</div></div>
+      <div class="stage cut" data-tone="cream" aria-hidden="true">
+        <div class="side"><p class="say"></p><div class="bot-box">{scene(262, 182, robot(-30, 180, 1), " front-view")}{scene(262, 182, robot(-30, 180, 1, "away"), " back-view")}</div></div>
         <div class="screen">
-          <div class="pane p-copy"><h3>Paste this to your agent</h3><button class="btn main do-copy" type="button">Copy the message</button><svg class="scene fake" viewBox="0 0 600 170" aria-hidden="true"><path class="lines" d="M24 32h500M24 62h420M24 92h540M24 122h470M24 152h250"/></svg></div>
+          <div class="pane p-copy"><h3>Paste this to your agent</h3><span class="btn main do-copy">Copy the message</span><svg class="scene fake" viewBox="0 0 600 170" aria-hidden="true"><path class="lines" d="M24 32h500M24 62h420M24 92h540M24 122h470M24 152h250"/></svg></div>
           <div class="pane p-agent win">{BAR.format("Your agent")}<div class="in"><p class="prompt"><b>&gt;</b> <span class="caret"></span><span class="pasted">pasted message</span></p>
             {row("r1", "uv tool install estin-elearn", "Installed")}{row("r2", "estin-elearn login", "Signed in")}{row("r3", "estin-elearn setup opencode", "Connected")}
-            <div class="menu"><span>Copy</span><button class="do-paste" type="button">Paste</button><span>Select all</span></div></div></div>
+            <div class="menu"><span>Copy</span><span class="do-paste">Paste</span><span>Select all</span></div></div></div>
           <div class="pane p-web win">{BAR.format('<span class="addr">Google sign-in, demo</span>')}<div class="in">
-            <div class="view v-account"><h3>Choose an account</h3><button class="do-account" type="button"><svg viewBox="0 0 60 60" aria-hidden="true"><circle class="disc" cx="30" cy="30" r="30"/><circle cx="30" cy="23" r="10"/><path d="M11 53c3-24 35-24 38 0a30 30 0 0 1-38 0Z"/></svg><span>You<em>you@estin.dz</em></span></button></div>
-            <div class="view v-open"><h3>Open ESTIN Elearn?</h3><p>Your browser hands the sign-in back to the tool.</p><div class="pair"><span>Cancel</span><button class="do-open" type="button">Open link</button></div></div>
+            <div class="view v-account"><h3>Choose an account</h3><div class="do-account"><svg viewBox="0 0 60 60" aria-hidden="true"><circle class="disc" cx="30" cy="30" r="30"/><circle cx="30" cy="23" r="10"/><path d="M11 53c3-24 35-24 38 0a30 30 0 0 1-38 0Z"/></svg><span>You<em>you@estin.dz</em></span></div></div>
+            <div class="view v-open"><h3>Open ESTIN Elearn?</h3><p>Your browser hands the sign-in back to the tool.</p><div class="pair"><span>Cancel</span><span class="do-open">Open link</span></div></div>
             <div class="view v-done"><svg viewBox="0 0 40 40" aria-hidden="true"><path pathLength="1" d="M7 21l9 10L33 9"/></svg><h3>Signed in</h3></div></div></div>
           <div class="pane p-ask">
-            <div class="asks"><button type="button" data-answer="files">Download the Cloud course</button><button type="button" data-answer="due">What is due this week?</button><button type="button" data-answer="sum">Summarize chapter 2</button></div>
+            <div class="asks"><span data-answer="files">Download the Cloud course</span><span data-answer="due">What is due this week?</span><span data-answer="sum">Summarize chapter 2</span></div>
             <div class="results">
               <div class="result files">{FOLD.format("fold", '<path d="M0 2 96 0 115 18 237 16 240 180 2 180Z"/>')}{FOLD.format("fold fold-front", '<path class="front" d="M-6 58 247 54 240 181 2 182Z"/><text x="120" y="114">Downloads</text><text class="sub" x="120" y="146">Cloud Computing</text>')}</div>
               <div class="result due"><div class="cal"><b>THU</b><strong>7</strong></div><div><h3>Mini-project</h3><p>Cloud Computing</p><p class="todo">Not submitted yet</p></div></div>
@@ -196,7 +196,7 @@ DEMO = f"""<div id="demo" class="demo" role="group" aria-label="Try the setup" h
         <svg class="hint" viewBox="0 0 60 76" aria-hidden="true"><path d="M5 4 53 45 32 47 44 69 32 74 21 52 6 65Z"/></svg>
         <svg class="scene sheet-model" viewBox="0 0 150 190" aria-hidden="true"><g class="paper"><path d="M4 5 118 4 146 32 145 186 5 185Z"/><g class="lines"><path d="M22 44h92M22 68h58M22 92h92M22 116h58"/></g></g><text x="75" y="164">PDF</text></svg>
       </div>
-      <p class="fine">This is a demo: only the copy is real. No sign-in and no download happens here.</p>
+      <p class="fine">This is only a demo. <a href="#message-title">Copy the real message</a> at the top of the page.</p>
     </div>"""
 
 HTML = f"""<!doctype html>
@@ -244,7 +244,7 @@ HTML = f"""<!doctype html>
 </header>
 <main>
   <section class="wrap how" aria-labelledby="how">
-    <div class="head"><h2 id="how">Try it here first</h2><p class="works">Works with <img src="estin.svg" width="176" height="44" alt="ESTIN e-learning"></p></div>
+    <div class="head"><h2 id="how">What happens next</h2><p class="works">Works with <img src="estin.svg" width="176" height="44" alt="ESTIN e-learning"></p></div>
     {DEMO}
     <ol class="steps">
       <li class="step cut paste"><h3>1. You paste it</h3><p>Your agent installs the tool.</p>{rooms["paste"]}</li>
