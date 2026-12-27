@@ -3,7 +3,7 @@
 const CLIPS = {"click": [0, 0.13], "pop": [0.3, 0.14], "paper": [0.6, 0.18], "key": [0.9, 0.064], "tick": [1.1, 0.25], "success": [1.5, 0.665], "servo": [2.3, 0.29], "whoosh_s": [2.7, 0.45], "unlock": [3.3, 0.27], "toss": [3.7, 0.33], "land": [4.2, 0.19], "roll": [4.5, 1.03], "thump": [5.7, 0.33]};
 
 // Every pause and movement is divided by this. The matching CSS times are in style.css.
-const SPEED = 1.43;
+const SPEED = 1.79;
 
 const demo = byId("demo");
 const find = (selector) => demo.querySelector(selector);
