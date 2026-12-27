@@ -2,6 +2,8 @@
 
 Read your own ESTIN Moodle courses and download their files, from a terminal or from any AI agent that runs local MCP servers. It signs in with your `@estin.dz` Google account, like the Moodle phone app. It never sees your password. This is an unofficial student project.
 
+**Easiest setup:** open https://estin-elearn.w-meftah.workers.dev, copy the message and paste it to your agent.
+
 ## Install
 
 1. Install [uv](https://docs.astral.sh/uv/getting-started/installation/). It brings its own Python, so nothing else is needed.
@@ -81,3 +83,16 @@ The tool uses Moodle's standard `moodle_mobile_app` service and `admin/tool/mobi
 python -m unittest discover -s tests
 python tests/check_handler.py   # registers the handler and opens a dummy callback
 ```
+
+## Website
+
+The page lives in `site/`. Edit `site/build.py`, then:
+
+```sh
+python site/build.py
+cd site && npx wrangler deploy
+```
+
+## License
+
+[MIT](LICENSE), by [Meftah Wassim Abdallah](https://abdallah-mft.github.io/Portfolio/). The bundled fonts use the SIL Open Font License (`site/public/fonts`). The ESTIN logo belongs to the school and is not covered by the license.

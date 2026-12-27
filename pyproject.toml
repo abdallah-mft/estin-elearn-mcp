@@ -6,6 +6,10 @@ build-backend = "setuptools.build_meta"
 name = "estin-elearn"
 version = "0.3.0"
 description = "Local read-only Moodle CLI and MCP server for ESTIN students"
+readme = "README.md"
+license = { file = "LICENSE" }
+authors = [{ name = "Meftah Wassim Abdallah" }]
+urls = { Homepage = "https://estin-elearn.w-meftah.workers.dev", Source = "https://github.com/abdallah-mft/estin-elearn-mcp" }
 requires-python = ">=3.10"
 dependencies = ["mcp>=2,<3"]
 
