@@ -35,7 +35,7 @@ Do these steps in order. If one fails, show me the error and help me fix it.
 
 1. Run: uv --version
    If uv is missing, install it with the official instructions: https://docs.astral.sh/uv/getting-started/installation/
-2. Run: uv tool install "estin-elearn @ https://github.com/abdallah-mft/estin-elearn-mcp/archive/refs/heads/main.zip"
+2. Run: uv tool install "estin-elearn @ https://github.com/abdallah-mft/estin-elearn-mcp/releases/latest/download/estin-elearn.tar.gz"
    If "estin-elearn" is not found afterwards, run "uv tool update-shell" and use the full path from "uv tool dir --bin".
 3. Tell me that my browser will open and that I must sign in with my @estin.dz Google account. Then run: estin-elearn login
    It waits up to 5 minutes for me, so run it in the background if your commands have a shorter limit.
@@ -79,7 +79,7 @@ Never ask for my password. Never open or print the file .estin-elearn/auth.json,
         <label>My agent<select id="agent"><option value="claude-code">Claude Code</option><option value="claude-desktop">Claude Desktop</option><option value="codex">Codex</option><option value="cursor">Cursor</option><option value="gemini">Gemini CLI</option><option value="opencode">OpenCode</option><option value="vscode">VS Code</option><option value="">Another one</option></select></label>
       </div>
       <div class="cmd"><span class="cmd-label">Install uv, then open a new terminal</span><code id="c1" tabindex="0">winget install --id astral-sh.uv -e</code><button class="btn small" type="button" data-copy="c1" aria-label="Copy: Install uv, then open a new terminal">Copy</button></div>
-      <div class="cmd"><span class="cmd-label">Install the tool</span><code id="c2" tabindex="0">uv tool install "estin-elearn @ https://github.com/abdallah-mft/estin-elearn-mcp/archive/refs/heads/main.zip"</code><button class="btn small" type="button" data-copy="c2" aria-label="Copy: Install the tool">Copy</button></div>
+      <div class="cmd"><span class="cmd-label">Install the tool</span><code id="c2" tabindex="0">uv tool install "estin-elearn @ https://github.com/abdallah-mft/estin-elearn-mcp/releases/latest/download/estin-elearn.tar.gz"</code><button class="btn small" type="button" data-copy="c2" aria-label="Copy: Install the tool">Copy</button></div>
       <div class="cmd"><span class="cmd-label">Sign in with your @estin.dz account</span><code id="c3" tabindex="0">estin-elearn login</code><button class="btn small" type="button" data-copy="c3" aria-label="Copy: Sign in with your @estin.dz account">Copy</button></div>
       <div class="cmd"><span class="cmd-label">Connect your agent, then restart it</span><code id="c4" tabindex="0">estin-elearn setup claude-code</code><button class="btn small" type="button" data-copy="c4" aria-label="Copy: Connect your agent, then restart it">Copy</button></div>
       <p class="status" role="status"></p>

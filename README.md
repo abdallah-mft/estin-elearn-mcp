@@ -10,7 +10,7 @@ Read your own ESTIN Moodle courses and download their files, from a terminal or 
 2. In a terminal:
 
    ```sh
-   uv tool install "estin-elearn @ https://github.com/abdallah-mft/estin-elearn-mcp/archive/refs/heads/main.zip"
+   uv tool install "estin-elearn @ https://github.com/abdallah-mft/estin-elearn-mcp/releases/latest/download/estin-elearn.tar.gz"
    estin-elearn login
    ```
 

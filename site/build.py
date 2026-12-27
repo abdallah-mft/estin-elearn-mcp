@@ -103,7 +103,7 @@ rooms = {
         + sheet(470, 40, 54, 80, -8) + sheet(522, 34, 54, 84, 7) + folder(446, 92, 158, 116) + ground(620, 215)),
 }
 
-ZIP = "https://github.com/abdallah-mft/estin-elearn-mcp/archive/refs/heads/main.zip"
+PACKAGE = "https://github.com/abdallah-mft/estin-elearn-mcp/releases/latest/download/estin-elearn.tar.gz"
 REPO = "https://github.com/abdallah-mft/estin-elearn-mcp"
 PORTFOLIO = "https://abdallah-mft.github.io/Portfolio/"
 PROMPT = f"""Set up "estin-elearn" on this computer. It lets you list my ESTIN Moodle courses and download their files. Source code: {REPO}
@@ -112,7 +112,7 @@ Do these steps in order. If one fails, show me the error and help me fix it.
 
 1. Run: uv --version
    If uv is missing, install it with the official instructions: https://docs.astral.sh/uv/getting-started/installation/
-2. Run: uv tool install "estin-elearn @ {ZIP}"
+2. Run: uv tool install "estin-elearn @ {PACKAGE}"
    If "estin-elearn" is not found afterwards, run "uv tool update-shell" and use the full path from "uv tool dir --bin".
 3. Tell me that my browser will open and that I must sign in with my @estin.dz Google account. Then run: estin-elearn login
    It waits up to 5 minutes for me, so run it in the background if your commands have a shorter limit.
@@ -195,7 +195,7 @@ HTML = f"""<!doctype html>
         <label>My agent<select id="agent"><option value="claude-code">Claude Code</option><option value="claude-desktop">Claude Desktop</option><option value="codex">Codex</option><option value="cursor">Cursor</option><option value="gemini">Gemini CLI</option><option value="opencode">OpenCode</option><option value="vscode">VS Code</option><option value="">Another one</option></select></label>
       </div>
       {command("Install uv, then open a new terminal", "winget install --id astral-sh.uv -e", "c1")}
-      {command("Install the tool", f'uv tool install "estin-elearn @ {ZIP}"', "c2")}
+      {command("Install the tool", f'uv tool install "estin-elearn @ {PACKAGE}"', "c2")}
       {command("Sign in with your @estin.dz account", "estin-elearn login", "c3")}
       {command("Connect your agent, then restart it", "estin-elearn setup claude-code", "c4")}
       <p class="status" role="status"></p>
