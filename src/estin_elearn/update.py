@@ -33,47 +33,47 @@ def latest() -> str:
     return found[1]
 
 
-def _editable() -> bool:
-    source = json.loads(distribution("estin-elearn").read_text("direct_url.json") or "{}")
+def _editable(package: str) -> bool:
+    source = json.loads(distribution(package).read_text("direct_url.json") or "{}")
     return source.get("dir_info", {}).get("editable", False)
 
 
-def _installer() -> list[str]:
+def _installer(package: str) -> list[str]:
     program = "uv.exe" if sys.platform == "win32" else "uv"
     # Desktop agents often start servers without the user's full PATH.
     places = [shutil.which("uv"), Path.home() / ".local/bin" / program, Path.home() / ".cargo/bin" / program, "/opt/homebrew/bin/uv"]
     uv = next((str(p) for p in places if p and Path(p).is_file()), None)
     if uv:
         # Not "uv tool install": on Windows it removes the whole tool, then fails, while an agent has it open.
-        return [uv, "pip", "install", "--python", sys.executable, "--reinstall-package", "estin-elearn"]
+        return [uv, "pip", "install", "--python", sys.executable, "--reinstall-package", package]
     if find_spec("pip"):
         return [sys.executable, "-m", "pip", "install", "--upgrade"]
     raise ElearnError("Neither uv nor pip was found. Run the install command from the README again.")
 
 
-def _check_not_in_use() -> None:
+def _check_not_in_use(package: str) -> None:
     """Windows cannot replace a running program, so stop before anything is changed.
 
     With uv, agents and terminals run copies kept in another folder, so this is rare.
     """
     if sys.platform != "win32":
         return
-    for program in Path(sysconfig.get_path("scripts")).glob("estin-elearn*.exe"):
+    for program in Path(sysconfig.get_path("scripts")).glob("estin-*.exe"):
         try:
             program.open("r+b").close()
         except OSError as exc:
             raise ElearnError(f"{program.name} is in use, so Windows cannot replace it. Nothing was changed. "
-                              f'Close your agents, then run in a terminal: "{sys.executable}" -m estin_elearn.cli update') from exc
+                              f'Close your agents, then run in a terminal: "{sys.executable}" -m {package.replace('-', '_')}.cli update') from exc
 
 
-def update() -> str:
-    current, newest = version("estin-elearn"), latest()
+def update(package: str = "estin-elearn") -> str:
+    current, newest = version(package), latest()
     if _number(newest) <= _number(current):
         return f"Already up to date: version {current}."
-    if _editable():
+    if _editable(package):
         raise ElearnError(f"Version {newest} is out, but this copy runs from its source folder. Update it with git pull.")
-    command = [*_installer(), f"estin-elearn @ {REPOSITORY}/releases/download/v{newest}/estin-elearn.tar.gz"]
-    _check_not_in_use()
+    command = [*_installer(package), f"{package} @ {REPOSITORY}/releases/download/v{newest}/{package}.tar.gz"]
+    _check_not_in_use(package)
     try:
         done = subprocess.run(command, stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8",
                               errors="replace", timeout=300, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))

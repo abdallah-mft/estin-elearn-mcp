@@ -105,7 +105,23 @@ rooms = {
 PACKAGE = "https://github.com/abdallah-mft/estin-elearn-mcp/releases/latest/download/estin-elearn.tar.gz"
 REPO = "https://github.com/abdallah-mft/estin-elearn-mcp"
 PORTFOLIO = "https://abdallah-mft.github.io/Portfolio/"
-PROMPT = f"""Set up "estin-elearn" on this computer. It lets you read my ESTIN Moodle courses, files, assignments and deadlines, and download files. It also finds past exams and lectures in public student libraries. It is read-only. Source code: {REPO}
+LIBRARY = PACKAGE.replace("estin-elearn.tar.gz", "estin-library.tar.gz")
+LIBRARY_PROMPT = f"""Set up "estin-library" on this computer. It finds, reads and downloads past exams and lectures from public student libraries. It needs no sign-in. Source code: {REPO}
+
+Do these steps in order. If one fails, show me the error and help me fix it. If I already have "estin-elearn", leave it as it is: this is a separate tool.
+
+1. Run: uv --version
+   If uv is missing, install it with the official instructions: https://docs.astral.sh/uv/getting-started/installation/
+2. Run: uv tool install "estin-library @ {LIBRARY}"
+   If "estin-library" is not found afterwards, run "uv tool update-shell" and use the full path from "uv tool dir --bin".
+3. Run: estin-library setup NAME
+   NAME is the app you are: claude-code, claude-desktop, codex, cursor, gemini, opencode or vscode.
+   If you are another app, run "estin-library setup" and add the JSON it prints to your MCP settings.
+4. Run: estin-library search algebre --year 1CP
+   Show me the result, then tell me to restart you.
+
+Never guess a link: use the ones the tool gives you."""
+PROMPT = f"""Set up "estin-elearn" on this computer. It lets you read my ESTIN Moodle courses, files, assignments and deadlines, and download files. It is read-only. Source code: {REPO}
 
 Do these steps in order. If one fails, show me the error and help me fix it.
 
@@ -122,7 +138,7 @@ Do these steps in order. If one fails, show me the error and help me fix it.
    If you are another app, run "estin-elearn setup" and add the JSON it prints to your MCP settings.
 5. Run: estin-elearn courses
    Show me my courses, then tell me to restart you.
-   Before the restart you can already use the commands: search, download, open and library. See estin-elearn --help.
+   Before the restart you can already use the commands: search, download and open. See estin-elearn --help.
 
 My courses are only on https://elearn.estin.dz. Never guess a link: use the ones the tool gives you, or its open command.
 Never ask for my password. Never open or print the file .estin-elearn/auth.json, and never ask me to paste a sign-in link into this chat."""
@@ -259,9 +275,15 @@ HTML = f"""<!doctype html>
     <ul>
       <li class="cut">What is due this week?</li>
       <li class="cut">Download all the Cloud Computing lectures.</li>
-      <li class="cut">Find past exams for Algebra 1 in the student libraries.</li>
       <li class="cut" lang="fr">Télécharge les fichiers de Data Analysis et fais-moi un résumé.</li>
     </ul>
+  </section>
+  <section class="wrap shelf" aria-labelledby="shelf">
+    <h2 id="shelf">Want past exams too?</h2>
+    <p>Add <b>estin-library</b>, a second tool. It searches four libraries made by students: <a href="https://the-estin-bib.vercel.app/">ESTIN Bib</a>, <a href="https://estin-student.vercel.app/">ESTIN Student</a>, <a href="https://tresor.cse.club/">Tresor ESI</a> and <a href="https://www.octolib.org/">Octolib</a>. No sign-in, and it works with or without the first one.</p>
+    <button class="btn main" type="button" data-copy="prompt-library">Copy the library message</button>
+    <p class="status" role="status"></p>
+    <pre id="prompt-library" tabindex="0" aria-label="Library message for your agent">{LIBRARY_PROMPT.replace("&", "&amp;").replace("<", "&lt;")}</pre>
   </section>
   <section class="hand" aria-labelledby="hand">
     <div class="wrap">
@@ -283,7 +305,6 @@ HTML = f"""<!doctype html>
     <dl>
       <div><dt>Is my account safe?</dt><dd>Your login stays on your computer, in <code>.estin-elearn/auth.json</code>. Never share that file. The code is <a href="{REPO}">open to read</a>.</dd></div>
       <div><dt>Can the AI company see my files?</dt><dd>If you ask an agent to read a file, its provider may receive the content. Downloading alone does not send it.</dd></div>
-      <div><dt>Where do past exams come from?</dt><dd>From libraries made by students: <a href="https://the-estin-bib.vercel.app/">ESTIN Bib</a>, <a href="https://estin-student.vercel.app/">ESTIN Student</a>, <a href="https://tresor.cse.club/">Tresor ESI</a> and <a href="https://www.octolib.org/">Octolib</a>. They need no sign-in.</dd></div>
       <div><dt>How do I update it?</dt><dd>Ask your agent to update estin-elearn, or run <code>estin-elearn update</code>. Then restart the agent.</dd></div>
       <div><dt>Sign-in does nothing?</dt><dd>Run <code>estin-elearn login --manual</code> in a terminal and follow the three lines it prints. Never paste that link into a chat.</dd></div>
       <div><dt>Can I share what I download?</dt><dd>The lectures belong to your teachers. Share this tool, not their files.</dd></div>

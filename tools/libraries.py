@@ -1,4 +1,4 @@
-"""Refresh src/estin_elearn/libraries.json from the menus of the student library sites.
+"""Refresh library/src/estin_library/libraries.json from the menus of the student library sites.
 
 Only the menus are read, one page per site. Folder contents are read live by the tool.
 """
@@ -11,7 +11,7 @@ from urllib.error import HTTPError
 from urllib.parse import urljoin
 from urllib.request import Request, urlopen
 
-OUT = Path(__file__).parents[1] / "src" / "estin_elearn" / "libraries.json"
+OUT = Path(__file__).parents[1] / "library" / "src" / "estin_library" / "libraries.json"
 FOLDER = re.compile(r"/folders/([\w-]+)(?:.*resourcekey=([\w-]+))?")
 
 

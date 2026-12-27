@@ -14,6 +14,7 @@ uv tool install .
 estin-elearn --version
 estin-elearn setup cursor
 python="$(uv tool dir)/estin-elearn/bin/python"
+uv pip install --python "$python" --no-deps ./library
 "$python" -m unittest discover -s tests
 # xdg-open ignores app links without a display; the value is enough.
 DISPLAY=:99 "$python" tests/check_handler.py

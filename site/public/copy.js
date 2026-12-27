@@ -19,7 +19,7 @@ for (const button of document.querySelectorAll("[data-copy]")) {
   const status = button.closest("section").querySelector(".status");
   let timer;
   button.addEventListener("click", async () => {
-    const isMessage = button.dataset.copy === "prompt";
+    const isMessage = button.dataset.copy.startsWith("prompt");
     const done = await copy(byId(button.dataset.copy));
     clearTimeout(timer);
     button.textContent = done ? "Copied" : "Press Ctrl+C";

@@ -1,4 +1,5 @@
 import io
+import os
 import subprocess
 import unittest
 from email.message import Message
@@ -6,8 +7,9 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from estin_elearn import library, update
+from estin_elearn import setup_agents, update
 from estin_elearn.client import ElearnError
+from estin_library import library
 
 ROOT, SUB, PDF, DOC = "R" * 33, "S" * 33, "P" * 33, "D" * 44
 
@@ -50,7 +52,7 @@ def drive(url, timeout=30):
 
 class LibraryTests(unittest.TestCase):
     def setUp(self):
-        patcher = patch("estin_elearn.library._open", side_effect=drive)
+        patcher = patch("estin_library.library._open", side_effect=drive)
         patcher.start()
         self.addCleanup(patcher.stop)
 
@@ -71,7 +73,7 @@ class LibraryTests(unittest.TestCase):
             for _ in range(2):
                 paths, errors = library.download_folder(ROOT, Path(temp))
                 self.assertEqual(errors, [])
-                self.assertEqual(sorted(str(p.relative_to(Path(temp).resolve()).as_posix()) for p in paths),
+                self.assertEqual(sorted(str(p.relative_to(os.path.abspath(temp)).as_posix()) for p in paths),
                                  ["R&D/Examens/R\u00e9seau_ 1.txt", "R&D/Notes.docx"])
             self.assertEqual(len([p for p in Path(temp).rglob("*") if p.is_file()]), 2)
             self.assertIn("hello", library.read(PDF, Path(temp))["text"])
@@ -112,6 +114,9 @@ class UpdateTests(unittest.TestCase):
             run.return_value = subprocess.CompletedProcess([], 0, "", "")
             self.assertIn("0.10.0", update.update())
             self.assertEqual(run.call_args[0][0][1], f"estin-elearn @ {update.REPOSITORY}/releases/download/v0.10.0/estin-elearn.tar.gz")
+            update.update("estin-library")
+            self.assertTrue(run.call_args[0][0][1].startswith("estin-library @ "))
+            self.assertTrue(run.call_args[0][0][1].endswith("/v0.10.0/estin-library.tar.gz"))
             run.return_value = subprocess.CompletedProcess([], 1, "", "boom")
             with self.assertRaisesRegex(ElearnError, "boom"):
                 update.update()
@@ -120,6 +125,18 @@ class UpdateTests(unittest.TestCase):
         with patch.object(update, "version", return_value="0.1.0"), patch.object(update, "latest", return_value="0.2.0"), \
                 patch.object(update, "_editable", return_value=True), self.assertRaisesRegex(ElearnError, "git pull"):
             update.update()
+
+
+class SetupTests(unittest.TestCase):
+    def test_library_is_registered_next_to_elearn(self):
+        done = subprocess.CompletedProcess([], 0, "", "")
+        with patch.object(setup_agents, "server_command", side_effect=lambda name="estin-elearn": f"/bin/{name}-mcp"), \
+                patch.object(setup_agents.shutil, "which", return_value="/bin/x"), \
+                patch.object(setup_agents.subprocess, "run", return_value=done) as run:
+            for name in ("estin-elearn", "estin-library"):
+                setup_agents.setup("opencode", name)
+                self.assertEqual(run.call_args[0][0][1:], ["mcp", "add", name, "--global", "--", f"/bin/{name}-mcp"])
+            self.assertIn('"estin-library"', setup_agents.generic_config("estin-library"))
 
 
 if __name__ == "__main__":

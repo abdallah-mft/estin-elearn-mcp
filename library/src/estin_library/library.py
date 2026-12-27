@@ -15,8 +15,8 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, urlencode, urlparse
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
-from .client import MAX_FILE_BYTES, ElearnError, _place, _plain, _same_file, safe_filename
-from .content import excerpt
+from estin_elearn.client import MAX_FILE_BYTES, ElearnError, _place, _plain, _same_file, full_path, safe_filename
+from estin_elearn.content import excerpt
 
 MAX_FILES = 200
 # Google's own formats have no file to download, so they are exported.
@@ -133,7 +133,7 @@ def download_file(identifier: str, directory: Path) -> Path:
     else:
         url, query = "https://drive.usercontent.google.com/download", {"id": file, "export": "download", "confirm": "t"}
     query = {**query, **({"resourcekey": key} if key else {})}
-    directory = directory.expanduser().resolve()
+    directory = full_path(directory)
     with _open(url + ("?" + urlencode(query) if query else ""), 60) as response:
         original = _file_name(response.headers.get("Content-Disposition"))
         if not original:  # Google explains problems in a web page instead of an error code.
@@ -177,7 +177,7 @@ def download_folder(identifier: str, directory: Path) -> tuple[list[Path], list[
         return parent / (safe_filename(name)[:60].strip(" .") or "folder")
 
     title, items = _folder(identifier)
-    waiting = [(inside(directory.expanduser().resolve(), title), items)]
+    waiting = [(inside(full_path(directory), title), items)]
     seen, found, errors = {_parse(identifier)[1]}, [], []
     while waiting:
         place, items = waiting.pop()

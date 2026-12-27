@@ -23,6 +23,8 @@ jobs:
       - if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y xdg-utils xvfb
       - run: python -m pip install .
+      # Its dependency is the release being tested, which is not published yet.
+      - run: python -m pip install --no-deps ./library
       - run: python -m unittest discover -s tests -v
       - if: runner.os != 'Linux'
         run: python tests/check_handler.py

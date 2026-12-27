@@ -19,10 +19,13 @@ jobs:
         with:
           python-version: "3.12"
       - name: Check that the tag matches the version
-        run: grep -qx "version = \"${GITHUB_REF_NAME#v}\"" pyproject.toml
-      - run: pipx run build
+        run: |
+          grep -qx "version = \"${GITHUB_REF_NAME#v}\"" pyproject.toml
+          grep -qx "version = \"${GITHUB_REF_NAME#v}\"" library/pyproject.toml
+          grep -qF "/download/$GITHUB_REF_NAME/estin-elearn.tar.gz" library/pyproject.toml
+      - run: pipx run build && pipx run build library --outdir dist
       # A fixed file name gives installers one address for the latest release.
-      - run: cp dist/*.tar.gz estin-elearn.tar.gz
-      - run: gh release create "$GITHUB_REF_NAME" estin-elearn.tar.gz dist/*.whl --verify-tag --title "estin-elearn ${GITHUB_REF_NAME#v}" --notes "Setup guide - https://estin-elearn.w-meftah.workers.dev"
+      - run: cp dist/estin_elearn-*.tar.gz estin-elearn.tar.gz && cp dist/estin_library-*.tar.gz estin-library.tar.gz
+      - run: gh release create "$GITHUB_REF_NAME" estin-elearn.tar.gz estin-library.tar.gz dist/*.whl --verify-tag --title "estin-elearn ${GITHUB_REF_NAME#v}" --notes "Setup guide - https://estin-elearn.w-meftah.workers.dev"
         env:
           GH_TOKEN: ${{ github.token }}

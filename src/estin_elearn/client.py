@@ -131,6 +131,11 @@ def _post(function: str, params: dict | None = None, *, token: str | None = None
     return data
 
 
+def full_path(directory: Path) -> Path:
+    """Not Path.resolve(): on Windows it can return a \\\\?\\ path while another download changes the folder."""
+    return Path(os.path.abspath(directory.expanduser()))
+
+
 def _same_file(path: Path, size: int | None) -> bool:
     return size is not None and path.is_file() and path.stat().st_size == size
 
@@ -225,7 +230,7 @@ class ElearnClient:
 
     @staticmethod
     def _course_directory(directory: Path, name: str) -> Path:
-        return directory.expanduser().resolve() / safe_filename(name)[:60].strip(" .")
+        return full_path(directory) / safe_filename(name)[:60].strip(" .")
 
     @staticmethod
     def _files(course: int) -> list[tuple[int, dict]]:
