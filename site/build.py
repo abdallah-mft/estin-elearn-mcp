@@ -178,7 +178,7 @@ HTML = f"""<!doctype html>
     <h1><span class="kicker">Stop downloading from Elearn.</span><span class="sr">Let your agent fetch.</span><span class="line">{word("LET")}{word("YOUR")}{word("AGENT")}</span><span class="line">{word("FETCH")}{runner}</span></h1>
     <div class="hero-grid">
       <div class="pitch">
-        <p class="lead">Your AI agent can open your ESTIN courses and download the files for you. Setup is one message.</p>
+        <p class="lead">Your AI agent can read your ESTIN courses, fetch the files and tell you what is due. Setup is one message.</p>
         <p class="free">Free and open source. <a href="{REPO}">See the code on GitHub</a></p>
         <div class="term"><p>In your terminal</p><pre>&gt; estin-elearn courses
 &gt; estin-elearn search cloud chapter
@@ -213,7 +213,7 @@ HTML = f"""<!doctype html>
   <section class="wrap talk" aria-labelledby="say">
     <h2 id="say">Then just talk to it</h2>
     <ul>
-      <li class="cut">Which courses am I in?</li>
+      <li class="cut">What is due this week?</li>
       <li class="cut">Download all the Cloud Computing lectures.</li>
       <li class="cut" lang="fr">Télécharge les fichiers de Data Analysis et fais-moi un résumé.</li>
     </ul>
