@@ -121,7 +121,9 @@ Do these steps in order. If one fails, show me the error and help me fix it.
    If you are another app, run "estin-elearn setup" and add the JSON it prints to your MCP settings.
 5. Run: estin-elearn courses
    Show me my courses, then tell me to restart you.
+   Before the restart you can already use the commands: search, download and open. See estin-elearn --help.
 
+My courses are only on https://elearn.estin.dz. Never guess a link: use the ones the tool gives you, or its open command.
 Never ask for my password. Never open or print the file .estin-elearn/auth.json, and never ask me to paste a sign-in link into this chat."""
 
 
@@ -179,8 +181,8 @@ HTML = f"""<!doctype html>
         <p class="lead">Your AI agent can open your ESTIN courses and download the files for you. Setup is one message.</p>
         <p class="free">Free and open source. <a href="{REPO}">See the code on GitHub</a></p>
         <div class="term"><p>In your terminal</p><pre>&gt; estin-elearn courses
-&gt; estin-elearn resources 480
-&gt; estin-elearn download 5906</pre></div>
+&gt; estin-elearn search cloud chapter
+&gt; estin-elearn download 480 --course</pre></div>
         <p class="both">A command line tool for you. An MCP server for your agent.</p>
       </div>
       <section class="note cut" aria-labelledby="message-title">

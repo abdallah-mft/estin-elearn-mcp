@@ -5,7 +5,7 @@ set -eu
 if command -v pacman; then pacman -Syu --noconfirm --needed curl xdg-utils
 elif command -v apt-get; then apt-get update -q && apt-get install -yq curl ca-certificates xdg-utils
 elif command -v dnf; then dnf install -yq curl xdg-utils
-elif command -v zypper; then zypper -qn install curl tar gzip gawk xdg-utils
+elif command -v zypper; then zypper -qn install curl tar gzip gawk findutils xdg-utils
 elif command -v apk; then apk add -q curl xdg-utils
 fi >/dev/null
 curl -LsSf https://astral.sh/uv/install.sh | sh
