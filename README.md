@@ -2,7 +2,7 @@
 
 Read your own ESTIN Moodle courses and download their files, from a terminal or from any AI agent that runs local MCP servers. It signs in with your `@estin.dz` Google account, like the Moodle phone app. It never sees your password. This is an unofficial student project.
 
-**Easiest setup:** open https://estin-elearn.w-meftah.workers.dev, copy the message and paste it to your agent.
+**Website and easiest setup: https://estin-elearn.w-meftah.workers.dev**. Copy the message there and paste it to your agent.
 
 ## Install
 
@@ -92,6 +92,17 @@ The page lives in `site/`. Edit `site/build.py`, then:
 python site/build.py
 cd site && npx wrangler deploy
 ```
+
+## Release a new version
+
+Students install the latest release, not the `main` branch. Change `version` in `pyproject.toml`, commit, then push a matching tag:
+
+```sh
+git tag v0.3.1
+git push github v0.3.1
+```
+
+GitHub runs the tests, builds the package and publishes it. If a test fails, nothing is published.
 
 ## License
 

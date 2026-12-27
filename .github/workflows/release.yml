@@ -1,0 +1,28 @@
+name: release
+on:
+  push:
+    tags: ["v*"]
+jobs:
+  test:
+    uses: ./.github/workflows/test.yml
+    permissions:
+      contents: read
+  release:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Check that the tag matches the version
+        run: grep -qx "version = \"${GITHUB_REF_NAME#v}\"" pyproject.toml
+      - run: pipx run build
+      # A fixed file name gives installers one address for the latest release.
+      - run: cp dist/*.tar.gz estin-elearn.tar.gz
+      - run: gh release create "$GITHUB_REF_NAME" estin-elearn.tar.gz dist/*.whl --verify-tag --title "estin-elearn ${GITHUB_REF_NAME#v}" --notes "Setup guide - https://estin-elearn.w-meftah.workers.dev"
+        env:
+          GH_TOKEN: ${{ github.token }}

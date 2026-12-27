@@ -4,22 +4,21 @@ The headline letters and drawings are original and live here as plain shapes.
 """
 from pathlib import Path
 
-DROP = "M{x} {y}c4 17 14 25 14 38a14 14 0 1 1-28 0c0-13 10-21 14-38Z"
-# Hand-cut block letters on a 120 px tall grid: (width, outline points, holes).
+# Hand-cut block letters on a 120 px tall grid: (width, outline points, hole).
 LETTERS = {
-    "S": (96, "4,3 92,0 96,35 42,42 97,52 93,116 2,120 0,83 55,77 0,65", ""),
-    "T": (92, "0,0 91,3 90,39 64,36 67,120 27,117 30,36 2,41", ""),
-    "O": (96, "15,0 80,3 96,17 94,104 80,120 14,117 0,102 2,15", DROP.format(x=48, y=32)),
-    "P": (94, "2,0 78,3 94,18 92,67 77,82 39,80 41,120 0,117", "M30 42c13-3 19-13 29-13a12 12 0 1 1 0 25c-10 0-16-9-29-12Z"),
+    "A": (104, "30,3 73,0 104,117 66,120 61,99 42,98 38,117 0,120", "M52 36 62 73 43 75Z"),
     "C": (96, "13,0 91,3 95,42 44,60 96,75 92,120 14,117 0,104 2,14", ""),
-    "L": (89, "0,0 39,3 41,83 87,77 89,120 2,117", ""),
-    "I": (41, "0,3 38,0 41,117 2,120", ""),
-    "K": (101, "0,0 37,3 36,42 57,0 98,3 74,56 101,120 60,117 38,75 41,120 2,117", ""),
-    "N": (96, "0,3 37,0 60,54 57,3 96,0 93,117 62,120 36,64 39,117 2,120", ""),
+    "E": (92, "0,0 90,3 88,35 43,38 44,47 78,46 77,73 44,75 43,84 92,81 90,120 2,117", ""),
+    "F": (90, "0,3 90,0 88,37 42,40 43,51 78,49 77,80 42,82 43,120 2,117", ""),
     "G": (98, "14,0 92,3 95,37 43,45 45,83 63,81 60,68 50,64 53,51 98,49 95,117 14,120 0,104 2,14", ""),
-    "J": (90, "38,0 90,3 88,104 75,120 11,117 0,103 3,66 33,78 50,80 51,38 36,35", ""),
+    "H": (96, "0,0 38,3 37,44 58,42 57,3 96,0 94,117 58,120 59,79 37,80 39,120 2,117", ""),
+    "L": (89, "0,0 39,3 41,83 87,77 89,120 2,117", ""),
+    "N": (96, "0,3 37,0 60,54 57,3 96,0 93,117 62,120 36,64 39,117 2,120", ""),
+    "O": (96, "15,0 80,3 96,17 94,104 80,120 14,117 0,102 2,15", "M39 37 58 31 60 83 36 89Z"),
+    "R": (98, "2,0 78,3 94,18 92,58 77,71 98,118 58,120 42,85 41,120 0,117", "M37 31 63 35 57 51 38 48Z"),
+    "T": (92, "0,0 91,3 90,39 64,36 67,120 27,117 30,36 2,41", ""),
     "U": (96, "0,0 39,3 36,70 48,85 59,70 57,3 96,0 93,104 80,120 14,117 0,102", ""),
-    "A": (104, "30,3 73,0 104,117 66,120 61,99 42,98 38,117 0,120", "M51 34c3 13 10 19 10 29a10 10 0 1 1-20 0c0-10 7-16 10-29Z"),
+    "Y": (102, "0,3 40,0 51,36 63,2 102,0 72,70 71,120 32,117 33,72", ""),
 }
 
 
@@ -32,68 +31,77 @@ def word(text: str) -> str:
     return f'<svg class="word" viewBox="-3 -3 {x - 5} 126" aria-hidden="true">{"".join(paths)}</svg>'
 
 
-def robot(x: float, y: float, scale: float = 1, eyes: str = "open", arms: str = "down", flip: bool = False) -> str:
-    """A 100 x 160 figure standing on y. It carries an orange, for the colour of the site."""
-    look = {"open": '<circle cx="39" cy="45" r="5"/><circle cx="61" cy="45" r="5"/><path class="l" d="M43 57q7 4 14 0"/>',
-            "shut": '<path class="l" d="M33 47q6-7 12 0M55 47q6-7 12 0M44 57h12"/>'}[eyes]
-    arm = {"down": '<path class="b" d="M23 88 13 112M77 88 87 112"/><circle cx="12" cy="116" r="6"/><circle cx="88" cy="116" r="6"/>',
-           "out": '<path class="b" d="M23 88 13 112M77 90 101 84"/><circle cx="12" cy="116" r="6"/><circle cx="106" cy="83" r="6"/>',
-           "up": '<path class="b" d="M23 90 6 70M77 90 94 70"/><circle cx="4" cy="66" r="6"/><circle cx="96" cy="66" r="6"/>'}[arms]
-    side = f"scale({-scale} {scale}) translate(-100 0)" if flip else f"scale({scale})"
-    return (f'<g class="bot" transform="translate({x} {y - 160 * scale:.1f}) {side}">'
-            f'<path class="b" d="M50 24V12"/><circle cx="50" cy="8" r="6"/><rect x="13" y="37" width="10" height="21" rx="4"/>'
-            f'<rect x="77" y="37" width="10" height="21" rx="4"/><path d="M27 23 74 21 79 28 77 69 72 74 27 73 21 67 23 28Z"/>'
-            f'<path class="face" d="M31 33 70 31 69 64 32 65Z"/>{look}{arm}'
-            f'<path d="M27 79 74 78 71 126 30 127Z"/><path d="M33 124h13v23H33ZM55 124h13v23H55Z"/><path d="M27 146l20-1 1 14H25ZM54 145l20 1 2 13H54Z"/>'
-            f'<circle class="fruit" cx="50" cy="103" r="12"/><path class="leaf" d="M50 92q2-9 12-9-1 9-12 9Z"/></g>')
-
-
-def lamp(x: int) -> str:
-    return f'<g class="accent"><path d="M{x - 2} 0h5v16h-5Z"/><path d="M{x - 8} 15 {x + 9} 14 {x + 17} 36 {x - 16} 37Z"/></g>'
-
-
-def sheet(x, y, w, h, cls="paper", lines=4) -> str:
-    rows = "".join(f'<path d="M{x + 9} {y + 16 + i * 13}h{(w - 20) * (1 if i % 2 == 0 else .65):.0f}"/>' for i in range(lines))
-    return (f'<g class="{cls}"><path d="M{x} {y + 1} {x + w - 13} {y} {x + w} {y + 13} {x + w - 1} {y + h} {x + 1} {y + h - 1}Z"/>'
+def sheet(x, y, w, h, tilt=0, lines=3) -> str:
+    rows = "".join(f'<path d="M{x + 9} {y + 17 + i * 12}h{(w - 20) * (1 if i % 2 == 0 else .6):.0f}"/>' for i in range(lines))
+    return (f'<g class="paper" transform="rotate({tilt} {x + w / 2} {y + h / 2})"><path d="M{x} {y + 1} {x + w - 12} {y} {x + w} {y + 12} {x + w - 1} {y + h} {x + 1} {y + h - 1}Z"/>'
             f'<g class="lines">{rows}</g></g>')
+
+
+HEAD = ('<path d="M158 34 190 26 207 40 214 53 246 59 249 72 238 82 206 86 190 96 160 88 151 60Z"/>'
+        '<path class="ear" d="M163 33 181 31 187 52 183 82 169 90 156 71 154 48Z"/><circle class="cutout" cx="203" cy="50" r="4.5"/>'
+        '<path class="cutout" d="M216 73 243 70 239 75 217 78Z"/>')
+BODY = '<path d="M50 76 82 66 130 71 164 62 185 84 180 116 160 128 122 118 84 124 54 118 41 98Z"/>'
+COLLAR = '<path class="collar" d="M151 73 163 65 190 93 180 103Z"/><circle class="tag" cx="190" cy="108" r="9"/>'
+
+
+def dog(x: float, y: float, scale: float = 1, pose: str = "run", carry: str = "") -> str:
+    """The fetching dog, 250 x 180, drawn from the side and standing on y."""
+    legs = {
+        "run": '<path d="M158 104 184 110 216 134 236 131 239 142 212 148 174 132 150 126Z"/><path d="M138 112 162 118 176 148 196 158 192 168 168 162 148 138Z"/>'
+               '<path d="M48 90 78 100 66 130 34 146 26 164 15 159 24 136 44 122Z"/><path d="M70 108 96 114 84 142 60 158 56 171 45 168 48 150 64 134Z"/>',
+        "stand": '<path d="M150 108 178 104 174 166 188 169 187 178 157 178Z"/><path d="M130 112 150 114 148 168 158 171 157 178 132 178Z"/>'
+                 '<path d="M44 92 78 104 70 134 74 167 86 170 85 178 57 178 52 140Z"/><path d="M78 108 98 112 92 138 96 168 106 171 105 178 81 178 76 142Z"/>',
+    }[pose]
+    tail = '<path class="tail" d="M58 90C36 82 22 62 25 34L38 30C39 52 50 66 68 74Z"/>'
+    head = f'<g>{carry}{HEAD}</g>' if pose == "run" else f'<g transform="rotate(32 165 80) translate(4 6)">{HEAD}</g>'
+    return f'<g transform="translate({x} {y - 178 * scale:.1f}) scale({scale})"><g class="dog {pose}">{tail}{legs}{BODY}{COLLAR}{head}</g></g>'
+
+
+def dog_behind(x: float, y: float, scale: float = 1) -> str:
+    """The same dog sitting with its back to us: it does not look."""
+    return (f'<g transform="translate({x} {y - 172 * scale:.1f}) scale({scale})"><g class="dog"><path d="M92 160C120 172 150 166 158 144L170 150C162 180 122 186 88 172Z"/>'
+            '<path d="M42 74 88 73 104 112 112 150 100 171 32 172 18 152 26 112Z"/><path d="M38 24 64 17 92 23 99 52 90 79 65 85 40 80 31 52Z"/>'
+            '<path class="ear" d="M40 24 27 33 18 62 27 76 38 66 45 42ZM90 23 103 32 112 61 103 75 92 65 85 41Z"/>'
+            '<path class="collar" d="M39 76 91 75 93 87 37 88Z"/></g></g>')
+
+
+def window(x, y, w, h, body="") -> str:
+    dots = "".join(f'<circle class="cutout" cx="{x + 17 + i * 15}" cy="{y + 14}" r="4.5"/>' for i in range(3))
+    return (f'<path d="M{x} {y + 3} {x + w - 2} {y} {x + w + 2} {y + h - 2} {x + 3} {y + h}Z"/>{dots}'
+            f'<path class="glass" d="M{x + 9} {y + 29} {x + w - 9} {y + 27} {x + w - 7} {y + h - 11} {x + 11} {y + h - 9}Z"/>{body}')
+
+
+def folder(x, y, w, h) -> str:
+    return (f'<path d="M{x} {y + 2} {x + w * .4:.0f} {y} {x + w * .48:.0f} {y + 15} {x + w - 3} {y + 13} {x + w} {y + h} {x + 2} {y + h}Z"/>'
+            f'<path class="front" d="M{x - 5} {y + 31} {x + w + 6} {y + 28} {x + w} {y + h + 1} {x + 1} {y + h + 2}Z"/>')
+
+
+def paw(x, y, turn=80) -> str:
+    return (f'<g class="paw" transform="translate({x} {y}) rotate({turn}) scale(.8)"><path d="M-9 4 0-5 9 4 7 12-7 12Z"/>'
+            '<circle cx="-11" cy="-5" r="4"/><circle cx="-4" cy="-13" r="4"/><circle cx="4" cy="-13" r="4"/><circle cx="11" cy="-5" r="4"/></g>')
 
 
 def scene(w: int, h: int, body: str, extra: str = "") -> str:
     return f'<svg class="scene{extra}" viewBox="0 0 {w} {h}" aria-hidden="true">{body}</svg>'
 
 
-FLOOR = '<path class="floor" d="M6 {y}q90-4 180 0t{w} 0"/>'
-hero = scene(430, 270, lamp(360) +
-    '<g class="desk"><path d="M196 184 424 181 425 196 195 198Z"/><path d="M216 196h13v66h-13ZM394 195h13v67h-13Z"/></g>'
-    '<g class="screen"><path d="M232 70 402 67 405 164 230 166Z"/><path class="glass" d="M244 82 391 79 393 153 243 155Z"/>'
-    '<path d="M300 165h34l5 19h-44Z"/></g><g class="code"><path d="M256 98h66M256 114h106M256 130h48M314 130h54"/></g>'
-    + robot(48, 262, 1.35, arms="out") + '<g class="hop">' + sheet(150, 78, 62, 76) + "</g>" + FLOOR.format(y=264, w=240))
+def ground(w: int, y: int) -> str:
+    return f'<path class="cable" d="M4 {y}q{w * .25:.0f}-5 {w * .5:.0f} 0t{w * .5 - 8:.0f} 0"/>'
 
-books, x = "", 176
-for row in range(3):
-    x = 176
-    for i, bw in enumerate([13, 10, 16, 11, 14, 10, 15, 12, 13, 11]):
-        bh = 30 + (i * 7 + row * 5) % 12
-        books += f'<path class="{"accent" if (i + row * 3) % 4 == 1 else "book"}" d="M{x} {76 + row * 51 - bh + 8}h{bw}v{bh}h-{bw}Z"/>'
-        x += bw + 2
+
+PROMPT_MARK = '<path class="cable" d="M{x} {y}l13 11-13 11"/>'
+runner = scene(420, 196, dog(118, 190, 1.02, carry=sheet(222, 38, 58, 72, 9)) + paw(98, 184) + paw(58, 176) + paw(20, 186), " runner")
 rooms = {
-    "paste": scene(340, 214, lamp(300) + robot(150, 206, 1.05, arms="up", flip=True) + sheet(226, 74, 56, 70) +
-        '<g class="bubble"><path d="M16 44 128 41 130 97 74 98 80 118 53 99 15 98Z"/><path class="lines" d="M31 60h82M31 74h56"/></g>'
-        + FLOOR.format(y=208, w=148)),
-    "sign": scene(340, 214, lamp(300) + robot(34, 206, 1.05, eyes="shut") +
-        '<g class="screen"><path d="M168 66 316 63 319 162 166 164Z"/><path class="glass" d="M180 78 304 75 306 150 179 152Z"/><path d="M150 166 334 164 338 178 146 179Z"/></g>'
-        '<g class="lock"><path class="b" d="M228 108V97a14 14 0 0 1 28 0v11"/><path class="accent" d="M218 107 266 106 267 140 217 141Z"/></g>'
-        '<path class="floor" d="M150 182v22M332 182v22"/>' + FLOOR.format(y=208, w=148)),
-    "find": scene(340, 214, lamp(130) + '<path class="shelf" d="M164 34 330 31 332 204 163 205ZM174 43v41h147V42ZM174 94v41h148V94ZM174 145v41h148v-41Z" fill-rule="evenodd"/>'
-        + books + robot(28, 206, 1.05, arms="out") + sheet(138, 98, 34, 44, lines=2) + FLOOR.format(y=208, w=148)),
+    "paste": scene(480, 210, window(20, 18, 236, 172, PROMPT_MARK.format(x=46, y=66) +
+        '<path class="lines" d="M76 78h140M46 108h176M46 126h150M46 144h170"/><path class="accent" d="M46 158h13v15h-13Z"/>')
+        + '<path class="cable" d="M258 128c34 0 26-46 62-46h18"/><path d="M336 60 366 57 376 70 377 95 366 107 336 105Z"/><path d="M375 68h20v9h-20ZM375 88h20v9h-20Z"/>'
+        '<path class="accent" d="M410 44 460 41 463 122 412 124Z"/><path d="M420 67h16v11h-16ZM420 87h16v11h-16Z"/>'),
+    "sign": scene(400, 220, dog_behind(18, 212, 1) + window(168, 26, 212, 150,
+        '<path class="cable" d="M253 106V95a20 20 0 0 1 40 0v11"/><path class="accent" d="M238 104 308 102 310 148 240 150Z"/><path d="M269 117h10l4 21h-18Z"/>') + ground(400, 214)),
+    "ask": scene(400, 220, dog(6, 212, .98, "stand") + folder(262, 150, 118, 60) + folder(272, 94, 104, 54) + folder(266, 40, 110, 52) + ground(400, 215)),
+    "land": scene(620, 220, paw(34, 196) + paw(82, 184) + paw(130, 196) + dog(150, 212, 1.02, carry=sheet(222, 38, 58, 72, 9))
+        + sheet(470, 40, 54, 80, -8) + sheet(522, 34, 54, 84, 7) + folder(446, 92, 158, 116) + ground(620, 215)),
 }
-boxes = "".join(f'<g class="{"box accent" if i % 3 == 1 else "box"}"><path d="M{x} {96 - (i * 11) % 24} {x + 62} {95 - (i * 11) % 24} {x + 63} 146 {x - 1} 147Z"/>'
-                f'<path class="tape" d="M{x + 26} {96 - (i * 11) % 24}h11v16h-11Z"/></g>' for i, x in enumerate(range(176, 640, 84)))
-wheels = "".join(f'<circle class="wheel" cx="{x}" cy="164" r="8"/>' for x in range(172, 690, 40))
-rooms["land"] = scene(1000, 200, lamp(120) + robot(34, 192, .98, arms="out") + boxes +
-    f'<path class="belt" d="M160 149 690 147q16 16 0 33L160 181q-15-16 0-32Z"/>{wheels}'
-    '<g class="folder"><path d="M738 62 812 59 830 78 962 76 966 186 736 188Z"/><path class="front" d="M722 98 976 95 964 188 738 190Z"/></g>'
-    '<path class="arrow" d="M778 122h52v-14l36 30-36 30v-15h-52Z" transform="translate(28 4)"/>' + FLOOR.format(y=194, w=808), " wide")
 
 ZIP = "https://github.com/abdallah-mft/estin-elearn-mcp/archive/refs/heads/main.zip"
 REPO = "https://github.com/abdallah-mft/estin-elearn-mcp"
@@ -140,12 +148,15 @@ HTML = f"""<!doctype html>
 <svg class="defs" aria-hidden="true"><filter id="cut" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency=".022" numOctaves="2" seed="7"/><feDisplacementMap in="SourceGraphic" scale="5"/></filter></svg>
 <header class="hero">
   <div class="wrap">
-    <h1><span class="sr">Stop clicking, just ask</span><span class="line">{word("STOP")}{word("CLICKING")}</span><span class="line">{word("JUST")}{word("ASK")}</span></h1>
+    <h1><span class="kicker">Stop downloading from Elearn.</span><span class="sr">Let your agent fetch.</span><span class="line">{word("LET")}{word("YOUR")}{word("AGENT")}</span><span class="line">{word("FETCH")}{runner}</span></h1>
     <div class="hero-grid">
       <div class="pitch">
         <p class="lead">Your AI agent can open your ESTIN courses and download the files for you. Setup is one message.</p>
         <p class="free">Free and open source. <a href="{REPO}">See the code on GitHub</a></p>
-        {hero}
+        <div class="term"><p>In your terminal</p><pre>&gt; estin-elearn courses
+&gt; estin-elearn resources 480
+&gt; estin-elearn download 5906</pre></div>
+        <p class="both">A command line tool for you. An MCP server for your agent.</p>
       </div>
       <section class="note cut" aria-labelledby="message-title">
         <h2 id="message-title">Paste this to your agent</h2>
@@ -158,14 +169,13 @@ HTML = f"""<!doctype html>
   </div>
 </header>
 <main>
-  <section class="wrap factory" aria-labelledby="how">
+  <section class="wrap how" aria-labelledby="how">
     <div class="head"><h2 id="how">What happens next</h2><p class="works">Works with <img src="estin.svg" width="176" height="44" alt="ESTIN e-learning"></p></div>
-    <svg class="roof" viewBox="0 0 1000 60" preserveAspectRatio="none" aria-hidden="true"><path d="M20 60V8l120 52ZM185 60V8l120 52ZM350 60V8l120 52ZM515 60V8l120 52ZM680 60V8l120 52ZM880 60V20h-10V4h84v16h-10v40Z"/></svg>
-    <ol class="building cut">
-      <li class="room orange"><h3>1. You paste it</h3><p>Your agent installs the tool.</p>{rooms["paste"]}</li>
-      <li class="room cream"><h3>2. You sign in</h3><p>With Google, in your browser. The agent never sees your password.</p>{rooms["sign"]}</li>
-      <li class="room ink"><h3>3. You ask</h3><p>It looks through your own courses.</p>{rooms["find"]}</li>
-      <li class="room orange last"><h3>4. Files land in Downloads</h3><p>One folder per course: PDF, slides, videos, everything.</p>{rooms["land"]}</li>
+    <ol class="steps">
+      <li class="step cut paste"><h3>1. You paste it</h3><p>Your agent installs the tool.</p>{rooms["paste"]}</li>
+      <li class="step cut sign"><h3>2. You sign in</h3><p>With Google, in your browser. The agent never sees your password.</p>{rooms["sign"]}</li>
+      <li class="step cut ask"><h3>3. You ask</h3><p>It sniffs out the right course.</p>{rooms["ask"]}</li>
+      <li class="step cut land"><h3>4. Files land in Downloads</h3><p>One folder per course: PDF, slides, videos, everything.</p>{rooms["land"]}</li>
     </ol>
   </section>
   <section class="wrap talk" aria-labelledby="say">
@@ -207,5 +217,5 @@ HTML = f"""<!doctype html>
 """
 public = Path(__file__).parent / "public"
 (public / "index.html").write_text(HTML, encoding="utf-8", newline="\n")
-(public / "icon.svg").write_text('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><path d="M3 4 60 2 62 61 2 62Z" fill="#2B0F04"/><circle cx="32" cy="37" r="19" fill="#F24C00"/><path d="M32 19q3-13 18-13-1 14-18 13Z" fill="#FFF4E4"/></svg>\n', encoding="utf-8", newline="\n")
+(public / "icon.svg").write_text('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><path d="M2 4 61 2 62 61 3 62Z" fill="#F24C00"/><g transform="translate(-86 -5) scale(.62)" fill="#2B0F04">' + HEAD.replace('class="ear"', 'fill="#FFF4E4"').replace('class="cutout"', 'fill="#FFF4E4"') + '</g></svg>\n', encoding="utf-8", newline="\n")
 (public / "404.html").write_text('<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Page not found</title><link rel="stylesheet" href="/style.css"><body class="lost"><div class="wrap"><h1>This page does not exist.</h1><p><a href="/">Go to the setup page</a></p></div></body></html>\n', encoding="utf-8", newline="\n")
