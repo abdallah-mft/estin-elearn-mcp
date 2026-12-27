@@ -109,7 +109,7 @@ python tests/check_handler.py   # registers the handler and opens a dummy callba
 
 ## Website
 
-The page lives in `site/`. Edit `site/build.py`, then:
+The page lives in `site/`. The hands-on demo is `site/public/demo.js`, with original sound effects in `demo.mp3`. Edit `site/build.py` for the text, then:
 
 ```sh
 python site/build.py
