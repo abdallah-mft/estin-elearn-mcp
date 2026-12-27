@@ -75,8 +75,6 @@ pre { margin:0; padding:.9rem 1rem; height:13.5rem; overflow:auto; white-space:p
 .other { margin-left:auto; }
 
 .how { padding-top:clamp(3rem,7vw,5.5rem); }
-.head { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.6rem 2rem; }
-.works { display:flex; flex-wrap:wrap; align-items:center; gap:.3rem .7rem; font-weight:700; } .works img { display:block; }
 .steps { display:grid; grid-template-columns:repeat(12,minmax(0,1fr)); gap:1.1rem; margin-top:1.6rem; }
 .step { grid-column:span 7; padding:1.4rem 1.6rem 1.3rem; display:flex; flex-direction:column; }
 .sign,.ask { grid-column:span 5; }

@@ -129,4 +129,4 @@ GitHub runs the tests, builds the package and publishes it. If a test fails, not
 
 ## License
 
-[MIT](LICENSE), by [Meftah Wassim Abdallah](https://abdallah-mft.github.io/Portfolio/). The bundled fonts use the SIL Open Font License (`site/public/fonts`). The ESTIN logo belongs to the school, and the agent and system logos to their owners. The license does not cover them.
+[MIT](LICENSE), by [Meftah Wassim Abdallah](https://abdallah-mft.github.io/Portfolio/). The bundled fonts use the SIL Open Font License (`site/public/fonts`). The agent and system logos belong to their owners. The license does not cover them.

@@ -244,7 +244,7 @@ HTML = f"""<!doctype html>
 </header>
 <main>
   <section class="wrap how" aria-labelledby="how">
-    <div class="head"><h2 id="how">What happens next</h2><p class="works">Works with <img src="estin.svg" width="176" height="44" alt="ESTIN e-learning"></p></div>
+    <h2 id="how">What happens next</h2>
     {DEMO}
     <ol class="steps">
       <li class="step cut paste"><h3>1. You paste it</h3><p>Your agent installs the tool.</p>{rooms["paste"]}</li>
