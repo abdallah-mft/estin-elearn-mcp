@@ -1,4 +1,6 @@
-# ESTIN library for AI agents
+# estin-library
+
+<img src="https://raw.githubusercontent.com/abdallah-mft/estin-elearn-mcp/main/docs/images/library.svg" alt="Past exams, solutions and lectures. Four student libraries. No sign-in." width="100%">
 
 Find, read and download past exams, solutions and lectures from four libraries made by students. No sign-in and no API key.
 
