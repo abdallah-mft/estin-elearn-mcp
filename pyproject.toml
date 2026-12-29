@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "estin-elearn"
-version = "0.9.0"
+version = "1.0.0"
 description = "Local read-only Moodle CLI and MCP server for ESTIN students"
 readme = "README.md"
 license = { file = "LICENSE" }

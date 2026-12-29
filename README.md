@@ -74,7 +74,7 @@ Lists are tables in a terminal and JSON when piped or with `--json`. Files go to
 |---|---|
 | Windows | Automatic |
 | Linux desktop | Automatic; needs `xdg-utils`, which most desktops include. Tested on Arch, Debian, Ubuntu, Fedora, openSUSE and Alpine |
-| macOS | Automatic |
+| macOS | Automatic. Tested on real Macs with a simulated sign-in; not confirmed yet with a real Google account. If it fails, use the manual one and [tell us](https://github.com/abdallah-mft/estin-elearn-mcp/issues) |
 | WSL, SSH, anything else | Manual |
 
 If automatic sign-in fails, use the manual one, which works everywhere:
@@ -124,8 +124,8 @@ cd site && npx wrangler deploy
 Students install the latest release, not the `main` branch. Both tools are released together. Change `version` in `pyproject.toml` and `library/pyproject.toml`, and the version in the library's `dependencies`, commit, then push a matching tag:
 
 ```sh
-git tag v0.5.1
-git push github v0.5.1
+git tag v1.0.1
+git push github v1.0.1
 ```
 
 GitHub runs the tests, builds the package and publishes it. If a test fails, nothing is published.
