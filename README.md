@@ -24,7 +24,7 @@ If `estin-elearn` is not found afterwards, run `uv tool update-shell` and open a
 estin-elearn setup claude-code
 ```
 
-Replace `claude-code` with `claude-desktop`, `codex`, `cursor`, `gemini`, `opencode` or `vscode`. Then restart the agent and ask, for example, "download the Cloud Computing lectures".
+Replace `claude-code` with `antigravity`, `claude-desktop`, `codex`, `cursor`, `gemini`, `opencode` or `vscode`. Then restart the agent and ask, for example, "download the Cloud Computing lectures".
 
 For any other agent, run `estin-elearn setup` alone. It prints the standard `mcpServers` JSON to paste into that agent's configuration. `setup` never overwrites a configuration file it cannot read.
 

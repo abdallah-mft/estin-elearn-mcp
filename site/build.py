@@ -115,7 +115,7 @@ Do these steps in order. If one fails, show me the error and help me fix it. If 
 2. Run: uv tool install "estin-library @ {LIBRARY}"
    If "estin-library" is not found afterwards, run "uv tool update-shell" and use the full path from "uv tool dir --bin".
 3. Run: estin-library setup NAME
-   NAME is the app you are: claude-code, claude-desktop, codex, cursor, gemini, opencode or vscode.
+   NAME is the app you are: antigravity, claude-code, claude-desktop, codex, cursor, gemini, opencode or vscode.
    If you are another app, run "estin-library setup" and add the JSON it prints to your MCP settings.
 4. Run: estin-library search algebre --year 1CP
    Show me the result, then tell me to restart you.
@@ -134,7 +134,7 @@ Do these steps in order. If one fails, show me the error and help me fix it.
    It waits up to 5 minutes for me, so run it in the background if your commands have a shorter limit.
    If it fails, ask me to run "estin-elearn login --manual" myself in a terminal.
 4. Run: estin-elearn setup NAME
-   NAME is the app you are: claude-code, claude-desktop, codex, cursor, gemini, opencode or vscode.
+   NAME is the app you are: antigravity, claude-code, claude-desktop, codex, cursor, gemini, opencode or vscode.
    If you are another app, run "estin-elearn setup" and add the JSON it prints to your MCP settings.
 5. Run: estin-elearn courses
    Show me my courses, then tell me to restart you.
@@ -157,7 +157,7 @@ def logos(items: list) -> str:
 
 
 AGENTS = logos([("claudecode", "Claude Code"), ("claude", "Claude Desktop"), ("codex", "Codex"), ("cursor", "Cursor"),
-                ("geminicli", "Gemini CLI"), ("opencode", "OpenCode"), ("vscode", "VS Code")])
+                ("antigravity", "Antigravity"), ("opencode", "OpenCode"), ("vscode", "VS Code")])
 SYSTEMS = logos([("windows", "Windows"), ("apple", "macOS"), ("linux", "Linux")])
 
 
@@ -291,7 +291,7 @@ HTML = f"""<!doctype html>
       <p>Open a terminal and run these in order.</p>
       <div class="pick">
         <label>My computer<select id="os"><option value="win">Windows</option><option value="unix">macOS or Linux</option></select></label>
-        <label>My agent<select id="agent"><option value="claude-code">Claude Code</option><option value="claude-desktop">Claude Desktop</option><option value="codex">Codex</option><option value="cursor">Cursor</option><option value="gemini">Gemini CLI</option><option value="opencode">OpenCode</option><option value="vscode">VS Code</option><option value="">Another one</option></select></label>
+        <label>My agent<select id="agent"><option value="claude-code">Claude Code</option><option value="antigravity">Antigravity</option><option value="claude-desktop">Claude Desktop</option><option value="codex">Codex</option><option value="cursor">Cursor</option><option value="gemini">Gemini CLI</option><option value="opencode">OpenCode</option><option value="vscode">VS Code</option><option value="">Another one</option></select></label>
       </div>
       {command("Install uv, then open a new terminal", "winget install --id astral-sh.uv -e", "c1")}
       {command("Install the tool", f'uv tool install "estin-elearn @ {PACKAGE}"', "c2")}

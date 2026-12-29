@@ -24,6 +24,13 @@ class SetupTests(unittest.TestCase):
             self.assertEqual(data, {"other": 1, "mcpServers": {"x": {"command": "é"}, "estin-elearn": self.entry}})
             self.assertEqual([p.name for p in path.parent.iterdir()], ["mcp.json"])
 
+    def test_every_file_agent_gets_its_own_file(self):
+        with patch.object(setup_agents, "server_command", return_value="/bin/s"):
+            files = {agent: setup_agents.config_file(agent) for agent in setup_agents.FILES}
+        self.assertEqual(len({path for path, _, _ in files.values()}), len(setup_agents.FILES))
+        self.assertEqual(files["antigravity"][0].parts[-3:], (".gemini", "config", "mcp_config.json"))
+        self.assertEqual(files["antigravity"][1:], ("mcpServers", {"command": "/bin/s"}))
+
     def test_unparseable_config_is_untouched(self):
         for text in ('{"mcpServers": {} // note\n}', "[]", '{"mcpServers": []}'):
             with TemporaryDirectory() as root:

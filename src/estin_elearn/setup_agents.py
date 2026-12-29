@@ -19,7 +19,7 @@ COMMANDS = {
     "gemini": ("gemini", ["mcp", "add", "--scope", "user", "NAME"]),
     "opencode": ("opencode", ["mcp", "add", "NAME", "--global", "--"]),
 }
-FILES = ("claude-desktop", "cursor", "vscode")
+FILES = ("antigravity", "claude-desktop", "cursor", "vscode")
 AGENTS = sorted([*COMMANDS, *FILES])
 
 
@@ -49,6 +49,8 @@ def config_file(agent: str, server: str = NAME) -> tuple[Path, str, dict]:
     entry = {"command": server_command(server)}
     if agent == "cursor":
         return Path.home() / ".cursor" / "mcp.json", "mcpServers", entry
+    if agent == "antigravity":  # The app and its "agy" command share this file.
+        return Path.home() / ".gemini" / "config" / "mcp_config.json", "mcpServers", entry
     if agent == "claude-desktop":
         return apps / "Claude" / "claude_desktop_config.json", "mcpServers", entry
     return apps / "Code" / "User" / "mcp.json", "servers", {"type": "stdio", **entry}

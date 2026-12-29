@@ -18,7 +18,7 @@ uv tool install "estin-library @ https://github.com/abdallah-mft/estin-elearn-mc
 estin-library setup claude-code
 ```
 
-Replace `claude-code` with `claude-desktop`, `codex`, `cursor`, `gemini`, `opencode` or `vscode`, then restart the agent. For any other agent, `estin-library setup` prints the JSON to paste. You need [uv](https://docs.astral.sh/uv/getting-started/installation/) first.
+Replace `claude-code` with `antigravity`, `claude-desktop`, `codex`, `cursor`, `gemini`, `opencode` or `vscode`, then restart the agent. For any other agent, `estin-library setup` prints the JSON to paste. You need [uv](https://docs.astral.sh/uv/getting-started/installation/) first.
 
 Then ask, for example, "find past exams for Algebra 1". To update, run `estin-library update` or ask your agent.
 
