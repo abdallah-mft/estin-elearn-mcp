@@ -68,7 +68,7 @@ Lists are tables in a terminal and JSON when piped or with `--json`. Files go to
 
 ## Signing in
 
-`estin-elearn login` opens your default browser. Allow it to open **ESTIN Elearn** if asked.
+`estin-elearn login` opens your default browser. Allow it to open **ESTIN Elearn** if asked. When a page says that you are signed in, close both tabs: Elearn's own tab keeps loading, but it has finished.
 
 | System | Sign-in |
 |---|---|

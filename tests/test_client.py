@@ -91,7 +91,13 @@ class ClientTests(unittest.TestCase):
             home = Path(root)
             pending = home / "handoff.json"
 
+            opened = []
+
             def open_browser(url):
+                opened.append(url)
+                if url == handoff.DONE_PAGE:
+                    self.assertTrue((home / "auth.json").exists())
+                    raise OSError("no browser")  # Must not undo a finished sign-in.
                 passport = parse_qs(urlparse(url).query)["passport"][0]
                 raw = hashlib.md5((BASE + passport).encode()).hexdigest() + ":::abc123"
                 callback_url = "moodlemobile://token=" + base64.b64encode(raw.encode()).decode()
@@ -106,6 +112,7 @@ class ClientTests(unittest.TestCase):
                 handoff.login()
                 self.assertEqual(json.loads((home / "auth.json").read_text())["token"], "abc123")
                 self.assertFalse(pending.exists())
+                self.assertEqual(opened[1:], [handoff.DONE_PAGE])
 
     def test_rejected_login_preserves_existing_token(self):
         with TemporaryDirectory() as root:
@@ -113,6 +120,7 @@ class ClientTests(unittest.TestCase):
             (home / "auth.json").write_text(json.dumps({"token": "previous"}))
 
             def open_browser(url):
+                self.assertNotEqual(url, handoff.DONE_PAGE)
                 passport = parse_qs(urlparse(url).query)["passport"][0]
                 raw = hashlib.md5((BASE + passport).encode()).hexdigest() + ":::new123"
                 callback_url = "moodlemobile://token=" + base64.b64encode(raw.encode()).decode()
@@ -285,12 +293,8 @@ class ClientTests(unittest.TestCase):
             self.assertEqual((Path(root) / "a.zip").read_bytes(), b"data")
 
     def test_expired_login_message(self):
-        class Opener:
-            def open(self, request, timeout):
-                return FakeResponse(b'{"exception":"x","errorcode":"invalidtoken"}')
-
-        with patch("estin_elearn.client.build_opener", return_value=Opener()), self.assertRaisesRegex(
-                ElearnError, "estin-elearn login"):
+        with patch("estin_elearn.transport.post", return_value=b'{"exception":"x","errorcode":"invalidtoken"}'), \
+                self.assertRaisesRegex(ElearnError, "estin-elearn login"):
             _post("core_webservice_get_site_info", token="abc123")
 
     def test_search_ignores_case_and_accents(self):

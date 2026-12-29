@@ -2,9 +2,7 @@
 
 import html
 import json
-import os
 import re
-import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from email.message import Message
 from functools import lru_cache
@@ -15,8 +13,9 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, urlencode, urlparse
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
-from estin_elearn.client import MAX_FILE_BYTES, ElearnError, _place, _plain, _same_file, full_path, safe_filename
+from estin_elearn.client import MAX_FILE_BYTES, ElearnError, _plain, _same_file, full_path, safe_filename, save
 from estin_elearn.content import excerpt
+from estin_elearn.transport import https
 
 MAX_FILES = 200
 # Google's own formats have no file to download, so they are exported.
@@ -44,7 +43,7 @@ def _check(url: str) -> None:
 
 def _open(url: str, timeout: int = 30):
     try:
-        return build_opener(_GoogleOnly).open(Request(url, headers={"User-Agent": "Mozilla/5.0"}), timeout=timeout)
+        return build_opener(https(), _GoogleOnly).open(Request(url, headers={"User-Agent": "Mozilla/5.0"}), timeout=timeout)
     except HTTPError as exc:
         if exc.code == 429:
             raise ElearnError("Google Drive is limiting requests from this network. Wait a few minutes, then retry.") from exc
@@ -148,27 +147,10 @@ def download_file(identifier: str, directory: Path) -> Path:
         for destination in candidates:
             if _same_file(destination, size):
                 return destination
-        directory.mkdir(parents=True, exist_ok=True)
-        descriptor, partial_name = tempfile.mkstemp(suffix=".part", dir=directory)
-        partial = Path(partial_name)
         try:
-            written = 0
-            with os.fdopen(descriptor, "wb") as output:
-                while chunk := response.read(1024 * 1024):
-                    written += len(chunk)
-                    if written > MAX_FILE_BYTES:
-                        raise ElearnError("File exceeds the 2 GB limit.")
-                    output.write(chunk)
-            if size is not None and written != size:
-                raise ElearnError(f"Incomplete download: {name}. Retry.")
-            for destination in candidates:
-                if _place(partial, destination) or _same_file(destination, written):
-                    return destination
-            raise ElearnError(f"A different file already exists: {candidates[-1]}. Move it before retrying.")
+            return save(response, candidates, size)
         except (TimeoutError, ConnectionError, HTTPException) as exc:
             raise ElearnError(f"Download interrupted: {name}. Retry.") from exc
-        finally:
-            partial.unlink(missing_ok=True)
 
 
 def download_folder(identifier: str, directory: Path) -> tuple[list[Path], list[str]]:
@@ -176,22 +158,30 @@ def download_folder(identifier: str, directory: Path) -> tuple[list[Path], list[
     def inside(parent: Path, name: str) -> Path:
         return parent / (safe_filename(name)[:60].strip(" .") or "folder")
 
+    def look(entry: tuple[Path, dict]) -> tuple[Path, list[dict]] | str:
+        place, item = entry
+        try:
+            return place, folder(item["id"])
+        except ElearnError as exc:
+            return f"{item['name']}: {exc}"
+
     title, items = _folder(identifier)
-    waiting = [(inside(full_path(directory), title), items)]
-    seen, found, errors = {_parse(identifier)[1]}, [], []
-    while waiting:
-        place, items = waiting.pop()
-        for item in items:
-            if item["type"] == "file":
-                found.append((item, place))
-            elif _parse(item["id"])[1] not in seen:
-                seen.add(_parse(item["id"])[1])
-                try:
-                    waiting.append((inside(place, item["name"]), folder(item["id"])))
-                except ElearnError as exc:
-                    errors.append(f"{item['name']}: {exc}")
-        if len(found) > MAX_FILES or len(seen) > MAX_FILES:
-            raise ElearnError(f"This folder holds more than {MAX_FILES} files or subfolders. Download its subfolders one at a time.")
+    level, seen, found, errors = [(inside(full_path(directory), title), items)], {_parse(identifier)[1]}, [], []
+    with ThreadPoolExecutor(4) as pool:
+        while level:  # One level of subfolders at a time, a few folders together.
+            subfolders = []
+            for place, items in level:
+                for item in items:
+                    if item["type"] == "file":
+                        found.append((item, place))
+                    elif _parse(item["id"])[1] not in seen:
+                        seen.add(_parse(item["id"])[1])
+                        subfolders.append((inside(place, item["name"]), item))
+            if len(found) > MAX_FILES or len(seen) > MAX_FILES:
+                raise ElearnError(f"This folder holds more than {MAX_FILES} files or subfolders. Download its subfolders one at a time.")
+            results = list(pool.map(look, subfolders))
+            errors += [r for r in results if isinstance(r, str)]
+            level = [r for r in results if not isinstance(r, str)]
 
     def fetch(entry):
         item, place = entry
@@ -200,11 +190,17 @@ def download_folder(identifier: str, directory: Path) -> tuple[list[Path], list[
         except ElearnError as exc:
             return f"{item['name']}: {exc}"
 
-    with ThreadPoolExecutor(3) as pool:
+    with ThreadPoolExecutor(4) as pool:
         results = list(pool.map(fetch, found))
     return [r for r in results if isinstance(r, Path)], errors + [r for r in results if isinstance(r, str)]
 
 
+_read: dict[tuple[str, Path], Path] = {}
+
+
 def read(identifier: str, directory: Path, first_page: int = 1) -> dict:
-    path = download_file(identifier, directory)
+    # Later pages of the same file need no new request to Google.
+    path = _read.get((identifier, directory))
+    if path is None or not path.is_file():
+        path = _read[identifier, directory] = download_file(identifier, directory)
     return {"path": str(path), **excerpt(path, first_page)}

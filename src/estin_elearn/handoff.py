@@ -25,6 +25,9 @@ SCHEME = "moodlemobile"
 # Like the phone app, go straight to Google: Moodle's own login page stops on an
 # "already authenticated" notice when the browser has a session.
 GOOGLE_ISSUER_ID = 1
+# Moodle's last page only hands over to the app, so its tab keeps loading for ever.
+# This page, in front of it, tells the student that the sign-in worked.
+DONE_PAGE = "https://estin-elearn.w-meftah.workers.dev/signed-in"
 PENDING = HOME / "handoff.json"
 # A callback the browser delivered while no CLI was listening, kept only long
 # enough for a manual login to collect it.
@@ -215,6 +218,10 @@ def login_default_browser() -> None:
                 raise ElearnError("Invalid local sign-in handoff.")
             token = _validated_token(callback_url, passport)
             save_token(token)
+            try:
+                webbrowser.open(DONE_PAGE)
+            except (OSError, webbrowser.Error):
+                pass  # Only a courtesy: the sign-in is already saved.
         finally:
             PENDING.unlink(missing_ok=True)
             FALLBACK.unlink(missing_ok=True)

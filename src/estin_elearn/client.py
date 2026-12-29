@@ -8,7 +8,9 @@ import json
 import os
 import re
 import tempfile
+import time
 import unicodedata
+import zlib
 from concurrent.futures import ThreadPoolExecutor
 from http.client import HTTPException
 from pathlib import Path
@@ -16,11 +18,18 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, unquote, urlencode, urlparse
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
+from . import transport
+
 BASE = "https://elearn.estin.dz"
 HOME = Path.home() / ".estin-elearn"
 TOKEN_FILE = HOME / "auth.json"
 MAX_FILE_BYTES = 2 * 1024 * 1024 * 1024
 FILE_MODULES = ("resource", "folder")
+# One question often needs the same lists several times. Remember them for this many seconds,
+# in memory only. Submissions, deadlines, posts and grades are always asked again.
+REMEMBER = {"core_webservice_get_site_info": 3600, "core_enrol_get_users_courses": 300,
+            "core_course_get_course_module": 60, "core_course_get_contents": 60}
+_remembered: dict[tuple, tuple[float, dict | list]] = {}
 
 
 class ElearnError(Exception):
@@ -114,13 +123,25 @@ def _token() -> str:
 
 
 def _post(function: str, params: dict | None = None, *, token: str | None = None) -> dict | list:
-    payload = {"wstoken": token if token is not None else _token(),
-               "wsfunction": function, "moodlewsrestformat": "json", **(params or {})}
-    request = Request(BASE + "/webservice/rest/server.php", data=urlencode(payload).encode(), method="POST")
+    token = token if token is not None else _token()
+    # The token is part of the key, so signing in to another account never shows old answers.
+    key = (token, function, *sorted((params or {}).items()))
+    seconds, now = REMEMBER.get(function), time.monotonic()
+    if seconds and key in _remembered and _remembered[key][0] > now:
+        return _remembered[key][1]
+    data = _ask(token, function, params or {})
+    if seconds:
+        for old in [k for k, (expiry, _) in list(_remembered.items()) if expiry <= now]:
+            _remembered.pop(old, None)
+        _remembered[key] = (now + seconds, data)
+    return data
+
+
+def _ask(token: str, function: str, params: dict) -> dict | list:
+    payload = {"wstoken": token, "wsfunction": function, "moodlewsrestformat": "json", **params}
     try:
-        with build_opener(SameSiteRedirects).open(request, timeout=30) as response:
-            data = json.load(response)
-    except (HTTPError, URLError, TimeoutError, ValueError) as exc:
+        data = json.loads(transport.post("/webservice/rest/server.php", urlencode(payload).encode()))
+    except (OSError, HTTPException, EOFError, zlib.error, ValueError) as exc:
         raise ElearnError("Moodle web service is unavailable or returned an invalid response.") from exc
     if not isinstance(data, (dict, list)):
         raise ElearnError("Moodle returned an unexpected response.")
@@ -152,6 +173,35 @@ def _place(partial: Path, destination: Path) -> bool:
             return False
         partial.rename(destination)
         return True
+
+
+def save(response, candidates: list[Path], size: int | None, *, pdf: bool = False) -> Path:
+    """Write a download to the first free name. Never overwrites, and never leaves half a file."""
+    directory, name = candidates[0].parent, candidates[0].name
+    directory.mkdir(parents=True, exist_ok=True)
+    # A unique temporary name, because several agents may fetch the same file at once.
+    descriptor, partial_name = tempfile.mkstemp(suffix=".part", dir=directory)
+    partial = Path(partial_name)
+    try:
+        written, head = 0, b""
+        with os.fdopen(descriptor, "wb") as output:
+            while chunk := response.read(1024 * 1024):
+                head = head or chunk[:5]
+                written += len(chunk)
+                if written > MAX_FILE_BYTES:
+                    raise ElearnError("File exceeds the 2 GB limit.")
+                output.write(chunk)
+        # A site can answer 200 with an error page, so check what arrived.
+        if size is not None and written != size:
+            raise ElearnError(f"Incomplete or unexpected download: {name}. Retry.")
+        if pdf and head != b"%PDF-":
+            raise ElearnError(f"Moodle did not return a valid PDF: {name}.")
+        for destination in candidates:
+            if _place(partial, destination) or _same_file(destination, written):
+                return destination
+        raise ElearnError(f"A different file already exists: {candidates[-1]}. Move it before retrying.")
+    finally:
+        partial.unlink(missing_ok=True)
 
 
 def course_url(identifier: int) -> str:
@@ -220,13 +270,17 @@ class ElearnClient:
         if identifier not in names:
             raise ElearnError("This is not one of your courses. Check its ID with 'courses'.")
         directory = self._course_directory(directory, names[identifier])
-        paths, errors = [], []
-        for module, file in self._files(identifier):
+
+        def fetch(entry: tuple[int, dict]) -> Path | str:
+            module, file = entry
             try:
-                paths.append(self._download_file(file, directory, module))
+                return self._download_file(file, directory, module)
             except ElearnError as exc:
-                errors.append(f"{file.get('filename', 'file')}: {exc}")
-        return paths, errors
+                return f"{file.get('filename', 'file')}: {exc}"
+
+        with ThreadPoolExecutor(3) as pool:
+            results = list(pool.map(fetch, self._files(identifier)))
+        return [r for r in results if isinstance(r, Path)], [r for r in results if isinstance(r, str)]
 
     @staticmethod
     def _course_directory(directory: Path, name: str) -> Path:
@@ -286,35 +340,11 @@ class ElearnClient:
                 return destination  # Already downloaded; lets a partly finished folder resume.
         if all(destination.exists() for destination in candidates):
             raise ElearnError(f"A different file already exists: {candidates[-1]}. Move it before retrying.")
-        directory.mkdir(parents=True, exist_ok=True)
-        # A unique temporary name, because several agents may fetch the same file at once.
-        descriptor, partial_name = tempfile.mkstemp(suffix=".part", dir=directory)
-        partial = Path(partial_name)
-        output = os.fdopen(descriptor, "wb")
         try:
             # Refuse cross-host redirects so the Moodle token never reaches a third party.
-            with build_opener(SameSiteRedirects).open(Request(url, method="GET"), timeout=60) as response:
+            with build_opener(transport.https(), SameSiteRedirects).open(Request(url, method="GET"), timeout=60) as response:
                 if urlparse(response.url).scheme != "https" or urlparse(response.url).netloc != "elearn.estin.dz":
                     raise ElearnError("File redirected outside ESTIN; download cancelled.")
-                written, head = 0, b""
-                with output:
-                    while chunk := response.read(1024 * 1024):
-                        head = head or chunk[:5]
-                        written += len(chunk)
-                        if written > MAX_FILE_BYTES:
-                            raise ElearnError("File exceeds the 2 GB limit.")
-                        output.write(chunk)
-            # Moodle can answer 200 with an error page, so check what arrived.
-            if size is not None and written != size:
-                raise ElearnError(f"Incomplete or unexpected download: {name}. Retry.")
-            if name.suffix.lower() == ".pdf" and head != b"%PDF-":
-                raise ElearnError(f"Moodle did not return a valid PDF: {name}.")
-            for destination in candidates:
-                if _place(partial, destination) or _same_file(destination, written):
-                    return destination
-            raise ElearnError(f"A different file already exists: {candidates[-1]}. Move it before retrying.")
+                return save(response, candidates, size, pdf=name.suffix.lower() == ".pdf")
         except (HTTPError, URLError, TimeoutError, ConnectionError, HTTPException) as exc:
             raise ElearnError("Download failed. Check the resource and your login.") from exc
-        finally:
-            output.close()
-            partial.unlink(missing_ok=True)

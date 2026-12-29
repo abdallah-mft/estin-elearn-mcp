@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "estin-library"
-version = "0.7.1"
+version = "0.8.0"
 description = "Local CLI and MCP server for public student libraries: ESTIN Bib, ESTIN Student, Tresor ESI and Octolib"
 readme = "README.md"
 license = { text = "MIT" }
@@ -12,7 +12,7 @@ authors = [{ name = "Meftah Wassim Abdallah" }]
 urls = { Homepage = "https://estin-elearn.w-meftah.workers.dev", Source = "https://github.com/abdallah-mft/estin-elearn-mcp" }
 requires-python = ">=3.10"
 # Shared code: safe downloads, reading documents, agent setup and updates. Both are released together.
-dependencies = ["estin-elearn @ https://github.com/abdallah-mft/estin-elearn-mcp/releases/download/v0.7.1/estin-elearn.tar.gz"]
+dependencies = ["estin-elearn @ https://github.com/abdallah-mft/estin-elearn-mcp/releases/download/v0.8.0/estin-elearn.tar.gz"]
 
 [project.scripts]
 estin-library = "estin_library.cli:main"

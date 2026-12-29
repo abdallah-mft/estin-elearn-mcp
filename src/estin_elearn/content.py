@@ -141,11 +141,15 @@ def excerpt(path: Path, first_page: int) -> dict:
     content = pages(path)
     if not 1 <= first_page <= max(1, len(content)):
         raise ElearnError(f"This file has {len(content)} pages.")
-    text, page = "", first_page
-    while page <= len(content) and (page == first_page or len(text) + len(content[page - 1]) <= MAX_CHARS):
-        text += f"[page {page}]\n{content[page - 1][:MAX_CHARS]}\n\n"
+    text, page, found = "", first_page, False
+    while page <= len(content):
+        words = content[page - 1]
+        if page > first_page and len(text) + len(words) > MAX_CHARS:
+            break
+        text += f"[page {page}]\n{words[:MAX_CHARS]}\n\n"
+        found = found or bool(words)
         page += 1
-    if not any(content):
+    if not found:
         text = "No text found: the pages are probably scanned images. Download the file and look at it instead."
     return {"text": text.strip(), "pages": len(content),
             "next_page": page if page <= len(content) else None}

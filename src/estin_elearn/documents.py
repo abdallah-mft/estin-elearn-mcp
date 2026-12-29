@@ -1,7 +1,9 @@
 """Plain text from course files and Moodle's HTML."""
 
+import logging
 import re
 import zipfile
+from collections.abc import Sequence
 from html.parser import HTMLParser
 from pathlib import Path
 from xml.etree import ElementTree
@@ -72,15 +74,39 @@ def _xml_paragraphs(archive: zipfile.ZipFile, name: str) -> str:
     return "\n".join(lines)
 
 
-def pages(path: Path) -> list[str]:
+class _PdfPages(Sequence):
+    """Extracts a page only when it is read: a whole book takes many seconds."""
+
+    def __init__(self, path: Path) -> None:
+        from pypdf import PdfReader
+        logging.getLogger("pypdf").setLevel(logging.CRITICAL)  # It reports every odd font, over and over.
+        self.name, self.found = path.name, PdfReader(path).pages
+        self.count = len(self.found)
+
+    def __len__(self) -> int:
+        return self.count
+
+    def __getitem__(self, index: int) -> str:
+        if not 0 <= index < self.count:
+            raise IndexError(index)
+        try:
+            return (self.found[index].extract_text() or "").strip()
+        except Exception as exc:
+            raise _unreadable(self.name) from exc
+
+
+def _unreadable(name: str) -> ElearnError:
+    return ElearnError(f"Could not read {name}: it may be damaged or password protected.")
+
+
+def pages(path: Path) -> Sequence[str]:
     """The text of each page or slide, or of equal parts where a format has no pages."""
     kind = path.suffix.lower()
     if kind not in READABLE:
         raise ElearnError(f"Cannot read {kind or 'this type of'} files as text. Download it instead.")
     try:
         if kind == ".pdf":
-            from pypdf import PdfReader
-            return [(page.extract_text() or "").strip() for page in PdfReader(path).pages]
+            return _PdfPages(path)
         if kind in (".docx", ".pptx"):
             with zipfile.ZipFile(path) as archive:
                 if kind == ".docx":
@@ -93,4 +119,4 @@ def pages(path: Path) -> list[str]:
     except ElearnError:
         raise
     except Exception as exc:  # Damaged or protected files fail in many ways inside the parsers.
-        raise ElearnError(f"Could not read {path.name}: it may be damaged or password protected.") from exc
+        raise _unreadable(path.name) from exc
