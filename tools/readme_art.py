@@ -17,7 +17,7 @@ ROOT = Path(__file__).parents[1]
 OUT = ROOT / "docs" / "images"
 site = runpy.run_path(str(ROOT / "site" / "build.py"))
 ORANGE, CREAM, INK, PEACH = "#F24C00", "#FFF4E4", "#2B0F04", "#FFB27A"
-font = TTFont(ROOT / "site" / "public" / "fonts" / "Grenze.woff2")
+font = TTFont(ROOT / "site" / "public" / "fonts" / "DarkerGrotesque.woff2")
 if "fvar" in font:
     font = instantiateVariableFont(font, {"wght": 700})
 glyphs, letters, unit = font.getGlyphSet(), font.getBestCmap(), font["head"].unitsPerEm

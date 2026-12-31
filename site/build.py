@@ -105,6 +105,7 @@ rooms = {
 PACKAGE = "https://github.com/abdallah-mft/estin-elearn-mcp/releases/latest/download/estin-elearn.tar.gz"
 REPO = "https://github.com/abdallah-mft/estin-elearn-mcp"
 PORTFOLIO = "https://abdallah-mft.github.io/Portfolio/"
+ESTIN_MCP = "https://estin-mcp.w-meftah.workers.dev"
 LIBRARY = PACKAGE.replace("estin-elearn.tar.gz", "estin-library.tar.gz")
 LIBRARY_PROMPT = f"""Set up "estin-library" on this computer. It finds, reads and downloads past exams and lectures from public student libraries. It needs no sign-in. Source code: {REPO}
 
@@ -169,10 +170,11 @@ def command(label: str, text: str, ident: str) -> str:
 ICONS = {
     "Portfolio": '<path d="M2 8 30 7 30 28 3 28Z"/><path d="M11 8V3h10v5" class="o"/><path class="k" d="M3 16 13 18v-3h6v3l11-2v3l-11 2v2h-6v-2L3 19Z"/>',
     "GitHub": '<path class="o" d="M9 9v14M23 12c0 7-14 4-14 10"/><circle cx="9" cy="6" r="5"/><circle cx="9" cy="26" r="5"/><circle cx="23" cy="9" r="5"/>',
+    "estin-mcp": '<path d="M2 5 15 8 15 29 2 26ZM17 8 30 5 30 26 17 29Z"/><path class="k" d="M5 11 12 12.6v3L5 14ZM5 17 12 18.6v3L5 20ZM20 12.6 27 11v3l-7 1.6ZM20 18.6 27 17v3l-7 1.6Z"/>',
     "Report a problem": '<path d="M2 4 30 3 29 23 17 23 9 30 10 23 3 23Z"/><path class="k" d="M14 7h4l-1 8h-2ZM14 17h4v3h-4Z"/>',
     "MIT License": '<path d="M5 2 21 2 27 8 27 30 5 30Z"/><path class="k" d="M9 9h9v3H9ZM9 15h14v3H9Z"/><circle class="k" cx="20" cy="24" r="3"/>',
 }
-LINKS = {"Portfolio": PORTFOLIO, "GitHub": REPO, "Report a problem": REPO + "/issues", "MIT License": REPO + "/blob/main/LICENSE"}
+LINKS = {"Portfolio": PORTFOLIO, "GitHub": REPO, "estin-mcp": ESTIN_MCP, "Report a problem": REPO + "/issues", "MIT License": REPO + "/blob/main/LICENSE"}
 FOOTER = "".join(f'<li><a href="{LINKS[name]}"><svg viewBox="0 0 32 32" aria-hidden="true">{icon}</svg>{name}</a></li>' for name, icon in ICONS.items())
 
 
@@ -225,8 +227,9 @@ HTML = f"""<!doctype html>
 <meta name="description" content="Copy one message. Your AI agent then lists your ESTIN courses and downloads the files. Unofficial, free, made by a student.">
 <meta name="theme-color" content="#F24C00">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="preload" href="fonts/Grenze.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/DarkerGrotesque.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
+<script src="theme.js"></script>
 <script src="copy.js" defer></script>
 <script src="demo.js" defer></script>
 </head>
@@ -234,11 +237,12 @@ HTML = f"""<!doctype html>
 <svg class="defs" aria-hidden="true"><filter id="cut" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency=".022" numOctaves="2" seed="7"/><feDisplacementMap in="SourceGraphic" scale="5"/></filter></svg>
 <header class="hero">
   <div class="wrap">
+    <button class="theme" type="button" data-usual="Orange" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M12 2.5a9.5 9.5 0 0 1 0 19Z"/></svg><b class="sr">Colors: </b><span>White</span></button>
     <h1><span class="kicker">Stop downloading from Elearn.</span><span class="sr">Let your agent fetch.</span><span class="line">{word("LET")}{word("YOUR")}{word("AGENT")}</span><span class="line">{word("FETCH")}{runner}</span></h1>
     <div class="hero-grid">
       <div class="pitch">
         <p class="lead">Your AI agent can read your ESTIN courses, fetch the files and tell you what is due. Setup is one message.</p>
-        <p class="free">Free and open source. <a href="{REPO}">See the code on GitHub</a></p>
+        <p class="free">100% free and open source. <a href="{REPO}">See the code on GitHub</a></p>
         <div class="term"><p>In your terminal</p><pre>&gt; estin-elearn courses
 &gt; estin-elearn search cloud chapter
 &gt; estin-elearn deadlines</pre></div>
@@ -249,7 +253,7 @@ HTML = f"""<!doctype html>
         <button class="btn main" type="button" data-copy="prompt">Copy the message</button>
         <p class="status" role="status"></p>
         <pre id="prompt" tabindex="0" aria-label="Message for your agent">{PROMPT.replace("&", "&amp;").replace("<", "&lt;")}</pre>
-        <p class="fine">Use an agent on your computer. The claude.ai and ChatGPT websites cannot do it.</p>
+        <p class="fine">Use an agent on your computer. On the claude.ai or ChatGPT website, use <a href="{ESTIN_MCP}">estin-mcp</a>.</p>
       </section>
     </div>
     <section class="plugs" aria-labelledby="plugs">
@@ -318,5 +322,5 @@ HTML = f"""<!doctype html>
 public = Path(__file__).parent / "public"
 (public / "index.html").write_text(HTML, encoding="utf-8", newline="\n")
 (public / "icon.svg").write_text('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><path d="M3 6 60 3 62 60 4 62Z" fill="#2B0F04"/><path d="M10 20 54 18 55 53 11 55Z" fill="#F24C00"/><path d="M19 28l11 9-10 9M35 47h12" fill="none" stroke="#FFF4E4" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>\n', encoding="utf-8", newline="\n")
-(public / "404.html").write_text('<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Page not found</title><link rel="stylesheet" href="/style.css"><body class="lost"><div class="wrap"><h1>This page does not exist.</h1><p><a href="/">Go to the setup page</a></p></div></body></html>\n', encoding="utf-8", newline="\n")
-(public / "signed-in.html").write_text('<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>Done, you are connected</title><link rel="icon" href="/icon.svg"><link rel="stylesheet" href="/style.css"><body class="lost done"><main class="wrap"><h1>Done. You are connected.</h1><p>Close this tab, and the Elearn tab that is still loading. It has finished, even if it keeps spinning.</p><p>Then go back to your agent.</p>' + scene(400, 220, robot(60, 213, .98, "carry") + ground(400, 215)) + '</main></body></html>\n', encoding="utf-8", newline="\n")
+(public / "404.html").write_text('<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Page not found</title><link rel="stylesheet" href="/style.css"><script src="/theme.js"></script><body class="lost"><div class="wrap"><h1>This page does not exist.</h1><p><a href="/">Go to the setup page</a></p></div></body></html>\n', encoding="utf-8", newline="\n")
+(public / "signed-in.html").write_text('<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>Done, you are connected</title><link rel="icon" href="/icon.svg"><link rel="stylesheet" href="/style.css"><script src="/theme.js"></script><body class="lost done"><main class="wrap"><h1>Done. You are connected.</h1><p>Close this tab, and the Elearn tab that is still loading. It has finished, even if it keeps spinning.</p><p>Then go back to your agent.</p>' + scene(400, 220, robot(60, 213, .98, "carry") + ground(400, 215)) + '</main></body></html>\n', encoding="utf-8", newline="\n")
