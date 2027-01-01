@@ -105,7 +105,7 @@ rooms = {
 PACKAGE = "https://github.com/abdallah-mft/estin-elearn-mcp/releases/latest/download/estin-elearn.tar.gz"
 REPO = "https://github.com/abdallah-mft/estin-elearn-mcp"
 PORTFOLIO = "https://abdallah-mft.github.io/Portfolio/"
-ESTIN_MCP = "https://estin-mcp.w-meftah.workers.dev"
+ESTIN_MCP = "https://estin-mcp.pages.dev"
 LIBRARY = PACKAGE.replace("estin-elearn.tar.gz", "estin-library.tar.gz")
 LIBRARY_PROMPT = f"""Set up "estin-library" on this computer. It finds, reads and downloads past exams and lectures from public student libraries. It needs no sign-in. Source code: {REPO}
 
